@@ -13,6 +13,7 @@ import { ApiError } from '@/lib/api'
 import { useAppStore } from '@/lib/store'
 import { useReaderPrefs } from '@/lib/reader-store'
 import { ReloadPrompt } from '@/components/reload-prompt'
+import { useThemeColorMeta } from '@/theme/use-accent'
 
 function RouteLoadingBar() {
   return (
@@ -96,6 +97,7 @@ function useRequireAuth() {
 
 function RootComponent() {
   useRequireAuth()
+  useThemeColorMeta()
 
   return (
     <TooltipProvider>

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -33,19 +33,21 @@ import {
   ToggleGroupItem,
   toast,
   useTheme,
+  ColorSwatch,
 } from '@zonsh/ui'
 import {
   ChartPieIcon,
   CheckIcon,
   ChevronRightIcon,
-  LayoutGridIcon,
+  DownloadIcon,
+  GridIcon,
   ListIcon,
   LogOutIcon,
   MonitorIcon,
   MoonIcon,
-  ServerCogIcon,
+  ServerIcon,
   SunIcon,
-} from 'lucide-react'
+} from 'licht-icons/react'
 import { type SectionVisibility, defaultSections } from '@/lib/types'
 import {
   ApiError,
@@ -75,6 +77,10 @@ import { cn, countLabel } from '@/lib/utils'
 import { Page } from '@/components/page'
 import { PageHeader } from '@/components/page-header'
 import { SessionRow } from '@/components/session-row'
+import { ACCENTS, type AccentId } from '@/theme/theme'
+import { useAccent } from '@/theme/use-accent'
+import { usePWA } from '@/lib/use-pwa'
+import { SettingRow } from '@/components/setting-row'
 
 /** Settings are read one after another: the library's section spacing is for long pages. */
 const SECTION = 'py-10 md:py-12 [&_[data-slot=section-label]]:mb-6'
@@ -106,7 +112,9 @@ export function AccountSettings() {
   const user = useAppStore((s) => s.user)!
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const { theme, setTheme } = useTheme()
+  const { theme, setTheme, resolvedTheme } = useTheme()
+  const { accent, setAccent } = useAccent()
+  const { isPWA } = usePWA()
   const locale = useAppStore((s) => s.locale)
   const setLocale = useAppStore((s) => s.setLocale)
   const chapterViewMode = useAppStore((s) => s.chapterViewMode)
@@ -175,7 +183,7 @@ export function AccountSettings() {
 
   return (
     <Page>
-      <div className="mx-auto max-w-3xl">
+      <div className="max-w-3xl">
         <PageHeader
           eyebrow="Account"
           title="Settings"
@@ -199,8 +207,9 @@ export function AccountSettings() {
               </p>
             </div>
           </div>
-          <ItemGroup className="mt-8">
-            <Item variant="outline" render={<Link to="/stats" />}>
+          {/* Hairline rows, as every other list in Settings. */}
+          <ItemGroup className="mt-8 gap-0 divide-y divide-border/60 border-t border-border/60">
+            <Item render={<Link to="/stats" />} className="px-0">
               <ItemMedia variant="icon">
                 <ChartPieIcon />
               </ItemMedia>
@@ -214,14 +223,32 @@ export function AccountSettings() {
                 <ChevronRightIcon className="size-4 text-muted-foreground" />
               </ItemActions>
             </Item>
-            {user.is_admin && (
+            {isPWA && (
               <Item
-                variant="outline"
-                render={<Link to="/admin" />}
-                className="md:hidden"
+                render={<Link to="/downloads" />}
+                className="px-0 md:hidden"
               >
                 <ItemMedia variant="icon">
-                  <ServerCogIcon />
+                  <DownloadIcon />
+                </ItemMedia>
+                <ItemContent>
+                  <ItemTitle>Downloads</ItemTitle>
+                  <ItemDescription>
+                    Books saved on this device, to read without a connection.
+                  </ItemDescription>
+                </ItemContent>
+                <ItemActions>
+                  <ChevronRightIcon className="size-4 text-muted-foreground" />
+                </ItemActions>
+              </Item>
+            )}
+            {user.is_admin && (
+              <Item
+                render={<Link to="/admin" />}
+                className="px-0 md:hidden"
+              >
+                <ItemMedia variant="icon">
+                  <ServerIcon />
                 </ItemMedia>
                 <ItemContent>
                   <ItemTitle>Administration</ItemTitle>
@@ -238,7 +265,7 @@ export function AccountSettings() {
         </Section>
 
         <Section label="Appearance" className={SECTION}>
-          <Setting
+          <SettingRow
             title="Theme"
             description="System follows your device's light or dark setting."
             first
@@ -261,9 +288,31 @@ export function AccountSettings() {
                 Dark
               </ToggleGroupItem>
             </ToggleGroup>
-          </Setting>
+          </SettingRow>
+          <SettingRow
+            title="Colour"
+            description="OpenPanel's own colour: buttons, the current place, what is chosen."
+          >
+            <ToggleGroup
+              aria-label="Colour"
+              value={[accent]}
+              onValueChange={(value) =>
+                value[0] && setAccent(value[0] as AccentId)
+              }
+            >
+              {ACCENTS.map((a) => (
+                <ToggleGroupItem key={a.id} value={a.id}>
+                  <ColorSwatch
+                    color={resolvedTheme === 'dark' ? a.dark.fill : a.light}
+                    className="rounded-full"
+                  />
+                  {a.label}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          </SettingRow>
           {AVAILABLE_LOCALES.length > 1 && (
-            <Setting
+            <SettingRow
               title="Language"
               description="The language of OpenPanel itself."
             >
@@ -289,26 +338,27 @@ export function AccountSettings() {
                   ))}
                 </SelectContent>
               </Select>
-            </Setting>
+            </SettingRow>
           )}
         </Section>
 
         <Section label="Home" className={SECTION}>
           {HOME_SECTIONS.map((section, i) => (
-            <Setting
+            <SettingRow
               key={section.key}
               title={section.title}
               description={section.description}
               first={i === 0}
+              inline
             >
               <Switch
                 aria-label={section.title}
                 checked={sections[section.key]}
                 onCheckedChange={(on) => setSection(section.key, on)}
               />
-            </Setting>
+            </SettingRow>
           ))}
-          <Setting
+          <SettingRow
             title="Stories in parts"
             description="A folder holding a folder for each part of a story, such as JoJo's Bizarre Adventure's eight, shows in the library as one poster that opens to its parts, or as every part."
           >
@@ -322,11 +372,11 @@ export function AccountSettings() {
               <ToggleGroupItem value="groups">One poster</ToggleGroupItem>
               <ToggleGroupItem value="parts">Every part</ToggleGroupItem>
             </ToggleGroup>
-          </Setting>
+          </SettingRow>
         </Section>
 
         <Section label="Series pages" className={SECTION}>
-          <Setting
+          <SettingRow
             title="Volumes"
             description="How a series lists its volumes."
             first
@@ -336,8 +386,8 @@ export function AccountSettings() {
               value={volumeViewMode}
               onChange={setVolumeViewMode}
             />
-          </Setting>
-          <Setting
+          </SettingRow>
+          <SettingRow
             title="Chapters"
             description="How a series lists its chapters."
           >
@@ -346,11 +396,11 @@ export function AccountSettings() {
               value={chapterViewMode}
               onChange={setChapterViewMode}
             />
-          </Setting>
+          </SettingRow>
         </Section>
 
         <Section label="Reader" className={SECTION}>
-          <Setting
+          <SettingRow
             title="Reading mode"
             description="How pages follow one another."
             first
@@ -364,8 +414,11 @@ export function AccountSettings() {
               <ToggleGroupItem value="single">Single</ToggleGroupItem>
               <ToggleGroupItem value="double">Two pages</ToggleGroupItem>
             </ToggleGroup>
-          </Setting>
-          <Setting title="Page size" description="How a page fits the screen.">
+          </SettingRow>
+          <SettingRow
+            title="Page size"
+            description="How a page fits the screen."
+          >
             <ToggleGroup
               aria-label="Page size"
               value={[fitMode]}
@@ -375,8 +428,8 @@ export function AccountSettings() {
               <ToggleGroupItem value="height">Height</ToggleGroupItem>
               <ToggleGroupItem value="original">Original</ToggleGroupItem>
             </ToggleGroup>
-          </Setting>
-          <Setting
+          </SettingRow>
+          <SettingRow
             title="Direction"
             description="The default. Each series can choose its own in the reader."
           >
@@ -388,18 +441,19 @@ export function AccountSettings() {
               <ToggleGroupItem value="ltr">Left to right</ToggleGroupItem>
               <ToggleGroupItem value="rtl">Right to left</ToggleGroupItem>
             </ToggleGroup>
-          </Setting>
+          </SettingRow>
           {'wakeLock' in navigator && (
-            <Setting
+            <SettingRow
               title="Keep the screen on"
               description="While a book is open, the screen doesn't dim. After ten minutes without a touch it may again."
+              inline
             >
               <Switch
                 aria-label="Keep the screen on"
                 checked={keepScreenOn}
                 onCheckedChange={setKeepScreenOn}
               />
-            </Setting>
+            </SettingRow>
           )}
           <ReaderPreview
             readMode={readMode}
@@ -410,7 +464,7 @@ export function AccountSettings() {
 
         <DevicesSection />
 
-        <Section label="Password" last className={SECTION}>
+        <Section label="Password" className={SECTION}>
           <PasswordForm />
         </Section>
       </div>
@@ -427,6 +481,10 @@ function DevicesSection() {
     queryFn: fetchMySessions,
   })
   const others = sessions?.filter((s) => !s.current).length ?? 0
+  // A few devices at first: someone who signs in often from browsers would otherwise get a list
+  // longer than every other setting together.
+  const [showAll, setShowAll] = useState(false)
+  const shown = showAll ? sessions : sessions?.slice(0, DEVICES_SHOWN)
 
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: queryKeys.mySessions() })
@@ -489,7 +547,7 @@ function DevicesSection() {
           render={<ul />}
           className="m-0 mt-6 gap-0 border-y border-border/60 p-0"
         >
-          {sessions.map((session, i) => (
+          {shown!.map((session, i) => (
             <SessionRow
               key={session.id}
               session={session}
@@ -500,38 +558,21 @@ function DevicesSection() {
           ))}
         </ItemGroup>
       )}
+      {sessions && sessions.length > DEVICES_SHOWN && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="mt-3"
+          onClick={() => setShowAll((v) => !v)}
+        >
+          {showAll ? 'Show fewer' : `Show all ${sessions.length} devices`}
+        </Button>
+      )}
     </Section>
   )
 }
 
-/** One setting: what it is and does on the left, its control on the right (stacked when narrow). */
-function Setting({
-  title,
-  description,
-  first,
-  children,
-}: {
-  title: string
-  description: string
-  /** The first in its section, right under the label. */
-  first?: boolean
-  children: ReactNode
-}) {
-  return (
-    <div
-      className={cn(
-        'grid items-center gap-x-8 gap-y-3 sm:grid-cols-[minmax(0,1fr)_auto]',
-        !first && 'mt-8',
-      )}
-    >
-      <div className="min-w-0">
-        <p className="m-0 text-[15px] text-foreground">{title}</p>
-        <p className="mt-1 mb-0 text-sm text-muted-foreground">{description}</p>
-      </div>
-      {children}
-    </div>
-  )
-}
+const DEVICES_SHOWN = 5
 
 function ListOrGrid({
   label,
@@ -553,7 +594,7 @@ function ListOrGrid({
         List
       </ToggleGroupItem>
       <ToggleGroupItem value="grid">
-        <LayoutGridIcon />
+        <GridIcon />
         Grid
       </ToggleGroupItem>
     </ToggleGroup>
@@ -589,7 +630,6 @@ function ReaderPreview({
 
   return (
     <Card
-      variant="square"
       aria-label="Preview of the reader"
       className="mt-8 gap-0 [--card-padding:0]"
     >

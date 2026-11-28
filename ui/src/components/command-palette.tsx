@@ -15,24 +15,7 @@ import {
   type CommandEntry,
   type CommandGroupData,
 } from '@zonsh/ui'
-import {
-  ChartPieIcon,
-  DownloadIcon,
-  FolderIcon,
-  KeyboardIcon,
-  LayersIcon,
-  LayoutDashboardIcon,
-  LibraryBigIcon,
-  LogOutIcon,
-  MonitorIcon,
-  MoonIcon,
-  RefreshCwIcon,
-  ScrollTextIcon,
-  ServerCogIcon,
-  SettingsIcon,
-  SunIcon,
-  UsersIcon,
-} from 'lucide-react'
+import { ChartPieIcon, DashboardIcon, DownloadIcon, FolderIcon, KeyboardIcon, LayersIcon, LibraryIcon, LogOutIcon, MonitorIcon, MoonIcon, RefreshCwIcon, ScrollIcon, ServerIcon, SettingsIcon, SunIcon, UsersIcon } from 'licht-icons/react'
 import { useAppStore } from '@/lib/store'
 import { usePWA } from '@/lib/use-pwa'
 import {
@@ -142,7 +125,7 @@ export function CommandPalette() {
         value: 'page:library',
         label: 'Library',
         group: 'Pages',
-        icon: <LibraryBigIcon />,
+        icon: <LibraryIcon />,
         onSelect: go('/'),
       },
       {
@@ -188,7 +171,7 @@ export function CommandPalette() {
           label: 'Administration',
           group: 'Server',
           keywords: ['overview', 'attention', 'readers', 'health'],
-          icon: <LayoutDashboardIcon />,
+          icon: <DashboardIcon />,
           onSelect: go('/admin'),
         },
         {
@@ -211,14 +194,14 @@ export function CommandPalette() {
           label: 'System',
           group: 'Server',
           keywords: ['updates', 'backup', 'settings', 'scanning', 'changes'],
-          icon: <ServerCogIcon />,
+          icon: <ServerIcon />,
           onSelect: go('/admin', { tab: 'system' }),
         },
         {
           value: 'admin:logs',
           label: 'Logs',
           group: 'Server',
-          icon: <ScrollTextIcon />,
+          icon: <ScrollIcon />,
           onSelect: go('/admin', { tab: 'logs' }),
         },
         {

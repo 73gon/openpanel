@@ -5,6 +5,7 @@ import {
   useState,
   useEffect,
   useCallback,
+  useLayoutEffect,
   useMemo,
   useRef,
   type CSSProperties,
@@ -15,11 +16,14 @@ import {
   ArrowLeftIcon,
   ArrowRightIcon,
   BookmarkIcon,
-  RotateCcwIcon,
-} from 'lucide-react'
+  RefreshCcwIcon,
+} from 'licht-icons/react'
 import {
   BookmarksPanel,
+  ChromeReveal,
+  ContentsAction,
   ReaderBottomBar,
+  ReaderGround,
   ReaderTopBar,
   TocPanel,
 } from '@/components/reader'
@@ -45,6 +49,8 @@ import { EpubReader } from '@/components/epub-reader'
 import { queryClient, queryKeys } from '@/lib/query'
 import { useAppStore } from '@/lib/store'
 import { useReaderPrefs, type ReadMode, type FitMode } from '@/lib/reader-store'
+import { GROUNDS, mangaGround, useReaderLook } from '@/lib/reader-look'
+import { useMediaQuery } from '@/lib/use-media-query'
 import { useWakeLock } from '@/lib/use-wake-lock'
 import {
   isBookDownloaded,
@@ -115,7 +121,7 @@ function ComicReader() {
   // Reader prefs from persisted store (Task 54)
   const readerPrefs = useReaderPrefs()
   const [readMode, setReadModeLocal] = useState<ReadMode>(readerPrefs.readMode)
-  const [fitMode, setFitModeLocal] = useState<FitMode>(readerPrefs.fitMode)
+  const [phoneFit, setFitModeLocal] = useState<FitMode>(readerPrefs.fitMode)
 
   // Per-series direction (Task 55) — falls back to global default
   const seriesIdRef = useRef<string>('')
@@ -126,13 +132,6 @@ function ComicReader() {
     (mode: ReadMode) => {
       setReadModeLocal(mode)
       readerPrefs.setReadMode(mode)
-    },
-    [readerPrefs],
-  )
-  const setFitMode = useCallback(
-    (mode: FitMode) => {
-      setFitModeLocal(mode)
-      readerPrefs.setFitMode(mode)
     },
     [readerPrefs],
   )
@@ -150,6 +149,30 @@ function ComicReader() {
   )
 
   useWakeLock(readerPrefs.keepScreenOn)
+
+  // Behind the pages: dark by default whatever the app is, so a white page has an edge
+  const look = useReaderLook()
+  useEffect(() => {
+    void useReaderLook.getState().load()
+  }, [])
+  const ground = mangaGround(look.mangaGround)
+
+  // A landscape screen shows a whole page by default (by its height); a phone keeps its own fit
+  const wideScreen = useMediaQuery(
+    '(min-width: 768px) and (orientation: landscape)',
+  )
+  const fitMode: FitMode = wideScreen ? look.wideFit : phoneFit
+  const setFitMode = useCallback(
+    (mode: FitMode) => {
+      if (wideScreen) {
+        useReaderLook.getState().setWideFit(mode)
+        return
+      }
+      setFitModeLocal(mode)
+      readerPrefs.setFitMode(mode)
+    },
+    [readerPrefs, wideScreen],
+  )
 
   // Past the last page in the paged modes: the book is done, the next one offered.
   const [ended, setEnded] = useState(false)
@@ -497,6 +520,21 @@ function ComicReader() {
     pagedRef.current?.scrollTo(0, 0)
   }, [currentPage])
 
+  // Into scroll mode from a paged one: the pages scroll to the page being read, before the
+  // tracking below reports the first page as the one in view
+  const modeBefore = useRef(readMode)
+  useLayoutEffect(() => {
+    if (modeBefore.current === readMode) return
+    modeBefore.current = readMode
+    if (readMode !== 'scroll') return
+    startPage.current = currentPage
+    scrollRef.current
+      ?.querySelector(`[data-page="${currentPage}"]`)
+      ?.scrollIntoView({ behavior: 'instant', block: 'start' })
+    // Only a change of mode moves the pages; the page is read as it was then
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [readMode])
+
   // Scroll mode: track which page is visible
   useEffect(() => {
     if (readMode !== 'scroll' || !scrollRef.current || !book) return
@@ -770,28 +808,39 @@ function ComicReader() {
 
   // Auto-hide UI — paused while the pointer is over the controls
   const uiHovered = useRef(false)
+  // A panel or the settings menu holds the controls in place
+  const overlayOpenRef = useRef(overlayOpen)
+  overlayOpenRef.current = overlayOpen
+  const hideSoon = useCallback(() => {
+    if (hideTimer.current) clearTimeout(hideTimer.current)
+    hideTimer.current = setTimeout(() => {
+      if (!overlayOpenRef.current) setShowUI(false)
+    }, 3000)
+  }, [])
   const showUITemporarily = useCallback(() => {
     setShowUI(true)
     if (hideTimer.current) clearTimeout(hideTimer.current)
-    if (!uiHovered.current) {
-      hideTimer.current = setTimeout(() => setShowUI(false), 3000)
-    }
-  }, [])
+    if (!uiHovered.current) hideSoon()
+  }, [hideSoon])
   const pauseHideTimer = useCallback(() => {
     uiHovered.current = true
     if (hideTimer.current) clearTimeout(hideTimer.current)
   }, [])
   const resumeHideTimer = useCallback(() => {
     uiHovered.current = false
-    if (hideTimer.current) clearTimeout(hideTimer.current)
-    hideTimer.current = setTimeout(() => setShowUI(false), 3000)
-  }, [])
+    hideSoon()
+  }, [hideSoon])
   useEffect(
     () => () => {
       if (hideTimer.current) clearTimeout(hideTimer.current)
     },
     [],
   )
+  // A book opens with the controls showing; then they step back for the pages
+  const openedId = book?.id
+  useEffect(() => {
+    if (openedId) showUITemporarily()
+  }, [openedId, showUITemporarily])
 
   // Bookmark actions
   const handleAddBookmark = async () => {
@@ -832,7 +881,7 @@ function ComicReader() {
       case 'width':
         return 'w-full max-w-3xl mx-auto'
       case 'height':
-        return 'max-h-[calc(100dvh-6rem)] mx-auto'
+        return 'max-h-dvh mx-auto'
       case 'original':
         return 'mx-auto'
     }
@@ -886,7 +935,7 @@ function ComicReader() {
           size="sm"
           onClick={() => failed.forEach(retryPage)}
         >
-          <RotateCcwIcon />
+          <RefreshCcwIcon />
           Try again
         </Button>
       </div>
@@ -903,7 +952,11 @@ function ComicReader() {
 
   if (!book) {
     return (
-      <div className="flex h-dvh items-center justify-center" aria-busy="true">
+      <ReaderGround
+        ground={ground}
+        className="flex h-dvh items-center justify-center"
+        aria-busy="true"
+      >
         <span className="sr-only">Opening the book…</span>
         <div className="flex w-56 flex-col items-center gap-4 sm:w-72">
           <Skeleton
@@ -913,16 +966,20 @@ function ComicReader() {
           />
           <Skeleton shape="text" className="w-32" />
         </div>
-      </div>
+      </ReaderGround>
     )
   }
 
   const progressPct = Math.round((currentPage / book.page_count) * 100)
+  const chapterHere = chapters.find(
+    (c) => currentPage >= c.start_page && currentPage <= c.end_page,
+  )
+  const chapterPlace = `${chapterHere ? `${chapterHere.title} · ` : ''}${currentPage} of ${book.page_count}`
   const paged = readMode === 'single' || readMode === 'double'
 
   const bookmarkMark = (
     <span
-      className="absolute top-14 right-4 z-10 flex size-8 items-center justify-center rounded-full material-raised"
+      className="absolute top-[calc(env(safe-area-inset-top,0px)+4rem)] right-4 z-10 flex size-8 items-center justify-center rounded-full material-raised"
       aria-label="This page is bookmarked"
     >
       <BookmarkIcon className="size-4 fill-current" />
@@ -930,7 +987,8 @@ function ComicReader() {
   )
 
   return (
-    <div
+    <ReaderGround
+      ground={ground}
       className="relative flex h-dvh flex-col overflow-hidden"
       onPointerMove={(e) => {
         // Only a mouse reveals the controls by moving; a tap toggles them (below).
@@ -939,11 +997,13 @@ function ComicReader() {
       onFocusCapture={() => setShowUI(true)}
       onClick={() => setShowUI((p) => !p)}
     >
-      {/* Reading progress: a hairline along the top, from the side reading starts. */}
+      {/* While the controls are away: how far through, a line along the bottom edge on a
+          track of the ground, so it shows over a white page as over the dark. */}
       <div
         className={cn(
-          'absolute inset-x-0 top-0 z-30 flex h-0.5',
+          'pointer-events-none absolute inset-x-0 bottom-[env(safe-area-inset-bottom,0px)] z-10 flex h-[3px] bg-background/60 transition-opacity duration-(--duration-reveal)',
           direction === 'rtl' && 'justify-end',
+          showUI && 'opacity-0',
         )}
         aria-hidden
       >
@@ -953,36 +1013,42 @@ function ComicReader() {
         />
       </div>
 
+      {/* Pages dimmed for the dark: a veil of the night over them, under the controls */}
+      {look.pageBrightness < 100 && (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 z-[5]"
+          style={{
+            background: GROUNDS.black.background,
+            opacity: 1 - look.pageBrightness / 100,
+          }}
+        />
+      )}
+
       {/* The controls float over the page and step back while reading. */}
-      <div
-        className={cn(
-          'absolute inset-x-0 top-0 z-20 transition-[opacity,translate] duration-(--duration-reveal) ease-(--ease)',
-          showUI
-            ? 'translate-y-0 opacity-100'
-            : 'pointer-events-none -translate-y-2 opacity-0',
-        )}
+      <ChromeReveal
+        shown={showUI}
+        edge="top"
         onClick={(e) => e.stopPropagation()}
-        onMouseEnter={pauseHideTimer}
-        onMouseLeave={resumeHideTimer}
+        onPointerEnter={(e) => e.pointerType === 'mouse' && pauseHideTimer()}
+        onPointerLeave={(e) => e.pointerType === 'mouse' && resumeHideTimer()}
       >
         <ReaderTopBar
           book={book}
-          currentPage={currentPage}
+          chapter={chapterHere?.title}
           bookmarkCount={bookmarks.length}
           pageBookmarked={isCurrentPageBookmarked}
           bookmarksOpen={showBookmarks}
-          hasChapters={chapters.length > 0}
-          tocOpen={showToc}
           readMode={readMode}
           fitMode={fitMode}
           direction={direction}
+          ground={look.mangaGround}
+          onGround={look.setMangaGround}
+          brightness={look.pageBrightness}
+          onBrightness={look.setPageBrightness}
           onBookmarks={() => {
             setShowToc(false)
             setShowBookmarks((p) => !p)
-          }}
-          onToc={() => {
-            setShowBookmarks(false)
-            setShowToc((p) => !p)
           }}
           onReadMode={setReadMode}
           onFitMode={setFitMode}
@@ -995,7 +1061,7 @@ function ComicReader() {
             document.fullscreenEnabled ? toggleFullscreen : undefined
           }
         />
-      </div>
+      </ChromeReveal>
 
       {/* The panels render in a portal; their clicks still bubble here through React. */}
       <div onClick={(e) => e.stopPropagation()}>
@@ -1032,7 +1098,7 @@ function ComicReader() {
           <ChapterNav
             prevBook={prevBook}
             nextBook={nextBook}
-            className="pt-[calc(4.5rem+env(safe-area-inset-top,0px))] pb-6"
+            className="pt-[calc(5rem+env(safe-area-inset-top,0px))] pb-6"
           />
 
           <div className="mx-auto max-w-4xl">
@@ -1068,7 +1134,7 @@ function ComicReader() {
             prevBook={prevBook}
             nextBook={nextBook}
             end
-            className="pt-10 pb-[calc(3rem+env(safe-area-inset-bottom,0px))]"
+            className="pt-10 pb-[calc(7rem+env(safe-area-inset-bottom,0px))]"
           />
         </div>
       ) : (
@@ -1079,7 +1145,7 @@ function ComicReader() {
             /* Double page spread mode */
             <div
               className={cn(
-                'relative flex min-h-full items-center justify-center gap-1 pt-12',
+                'relative flex min-h-full items-center justify-center gap-1',
                 direction === 'rtl' && 'flex-row-reverse',
               )}
               onTouchStart={handleTouchStart}
@@ -1092,7 +1158,7 @@ function ComicReader() {
                   key={`${page}-${retries[page] ?? 0}`}
                   src={pageSrc(page)}
                   alt={`Page ${page}`}
-                  className="max-h-[calc(100dvh-6rem)] max-w-[49%] object-contain"
+                  className="max-h-dvh max-w-[49%] object-contain"
                   onError={() => markFailed(page)}
                   onLoad={(e) => {
                     const img = e.currentTarget
@@ -1115,7 +1181,7 @@ function ComicReader() {
             /* Single page mode */
             <div
               className={cn(
-                'relative flex min-h-full items-center justify-center pt-12',
+                'relative flex min-h-full items-center justify-center',
                 direction === 'rtl' && 'flex-row-reverse',
               )}
               onTouchStart={handleTouchStart}
@@ -1129,8 +1195,7 @@ function ComicReader() {
                   'max-w-full object-contain',
                   fitMode === 'width'
                     ? 'w-full'
-                    : fitMode === 'height' &&
-                        'h-[calc(100dvh-6rem)] max-h-[calc(100dvh-6rem)]',
+                    : fitMode === 'height' && 'h-dvh max-h-dvh',
                 )}
                 onError={() =>
                   setFailedPages((prev) => new Set(prev).add(currentPage))
@@ -1151,31 +1216,38 @@ function ComicReader() {
         </div>
       )}
 
-      {/* Bottom bar (single/double mode) */}
-      {paged && (
-        <div
-          className={cn(
-            'absolute inset-x-0 bottom-0 z-20 transition-[opacity,translate] duration-(--duration-reveal) ease-(--ease)',
-            showUI
-              ? 'translate-y-0 opacity-100'
-              : 'pointer-events-none translate-y-2 opacity-0',
-          )}
-          onClick={(e) => e.stopPropagation()}
-          onMouseEnter={pauseHideTimer}
-          onMouseLeave={resumeHideTimer}
-        >
-          <ReaderBottomBar
-            book={book}
-            currentPage={currentPage}
-            direction={direction}
-            prevBook={prevBook}
-            nextBook={nextBook}
-            goToPage={goToPage}
-            goForward={goForward}
-            goBackward={goBackward}
-          />
-        </div>
-      )}
+      {/* The page bar, in every mode: a slider through the book and the books either side */}
+      <ChromeReveal
+        shown={showUI}
+        edge="bottom"
+        onClick={(e) => e.stopPropagation()}
+        onPointerEnter={(e) => e.pointerType === 'mouse' && pauseHideTimer()}
+        onPointerLeave={(e) => e.pointerType === 'mouse' && resumeHideTimer()}
+      >
+        <ReaderBottomBar
+          book={book}
+          currentPage={currentPage}
+          direction={direction}
+          prevBook={prevBook}
+          nextBook={nextBook}
+          goToPage={goToPage}
+          goForward={goForward}
+          goBackward={goBackward}
+          place={chapterPlace}
+          leading={
+            chapters.length > 0 && (
+              <ContentsAction
+                open={showToc}
+                onClick={() => {
+                  setShowBookmarks(false)
+                  setShowToc((p) => !p)
+                }}
+                className="shrink-0"
+              />
+            )
+          }
+        />
+      </ChromeReveal>
 
       {/* The end of a paged book: the next one, or back to the series. */}
       {ended && paged && (
@@ -1244,7 +1316,7 @@ function ComicReader() {
           </Card>
         </div>
       )}
-    </div>
+    </ReaderGround>
   )
 }
 
@@ -1272,7 +1344,7 @@ function placeholderStyle(
     case 'height':
       return {
         ...shape,
-        height: `min(${height}px, calc(100dvh - 6rem))`,
+        height: `min(${height}px, 100dvh)`,
         width: 'auto',
         maxWidth: '100%',
       }
@@ -1370,7 +1442,7 @@ const ScrollPage = memo(function ScrollPage({
                 size="sm"
                 onClick={() => onRetry(page)}
               >
-                <RotateCcwIcon />
+                <RefreshCcwIcon />
                 Try again
               </Button>
             </div>
@@ -1410,7 +1482,7 @@ function PageZones({
         type="button"
         tabIndex={-1}
         className={cn(
-          'absolute top-12 bottom-0 left-0 cursor-w-resize opacity-0',
+          'absolute top-0 bottom-0 left-0 cursor-w-resize opacity-0',
           width,
         )}
         onClick={(e) => {
@@ -1423,7 +1495,7 @@ function PageZones({
         type="button"
         tabIndex={-1}
         className={cn(
-          'absolute top-12 right-0 bottom-0 cursor-e-resize opacity-0',
+          'absolute top-0 right-0 bottom-0 cursor-e-resize opacity-0',
           width,
         )}
         onClick={(e) => {

@@ -4,7 +4,7 @@
 /* A poster's width in shelves and the narrowest it gets in a grid: bigger on a bigger screen.
    posterMin() in series-poster.tsx does the same sum. */
 :root {
-  --poster: clamp(9.5rem, 6rem + 5vw, 15rem);
+  --poster: clamp(6.25rem, 4.5rem + 5.5vw, 13.75rem);
 }
 
 /* Horizontal shelves scroll without a visible scrollbar. */

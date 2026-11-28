@@ -22,9 +22,9 @@ import {
   TableRow,
   Tag,
   Toggle,
-  type TagVariant,
+  type TagTone,
 } from '@zonsh/ui'
-import { RadioIcon, RefreshCwIcon, SearchIcon } from 'lucide-react'
+import { ActivityIcon, RefreshCwIcon, SearchIcon } from 'licht-icons/react'
 import { fetchAdminLogs, type AdminLog } from '@/lib/api'
 import { queryKeys } from '@/lib/query'
 import { cn, describeDevice, formatServerDate } from '@/lib/utils'
@@ -74,16 +74,20 @@ function actor(log: AdminLog): string | null {
   return parts.length ? parts.join(' · ') : null
 }
 
-// Each level in its status colour; the word stays, so the colour is never the only signal.
-const LEVEL_TAG: Record<string, TagVariant> = {
+// Warnings and errors in their status colour, with the word, so colour is never the only signal.
+// Info and debug are the ordinary lines: plain text, so the ones that need a look stand out.
+const LEVEL_TONE: Record<string, TagTone> = {
   error: 'destructive',
   warn: 'warning',
-  info: 'info',
-  debug: 'muted',
 }
 
 function LevelTag({ level }: { level: string }) {
-  return <Tag variant={LEVEL_TAG[level] ?? 'muted'}>{level}</Tag>
+  const tone = LEVEL_TONE[level]
+  return tone ? (
+    <Tag tone={tone}>{level}</Tag>
+  ) : (
+    <span className="font-mono text-xs text-muted-foreground">{level}</span>
+  )
 }
 
 export function AdminLogs({
@@ -145,39 +149,50 @@ export function AdminLogs({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Select
-          items={LEVELS}
-          value={level}
-          onValueChange={(v) => v && setLevel(v as string)}
-        >
-          <SelectTrigger size="sm" aria-label="Level" className="w-36">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {LEVELS.map((l) => (
-              <SelectItem key={l.value} value={l.value}>
-                {l.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select
-          items={CATEGORIES}
-          value={category}
-          onValueChange={(v) => v && setCategory(v as string)}
-        >
-          <SelectTrigger size="sm" aria-label="Category" className="w-52">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {CATEGORIES.map((c) => (
-              <SelectItem key={c.value} value={c.value}>
-                {c.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <InputGroup size="sm" className="w-full sm:w-64">
+        {/* On a phone the two selects share a row in equal halves. */}
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+          <Select
+            items={LEVELS}
+            value={level}
+            onValueChange={(v) => v && setLevel(v as string)}
+          >
+            <SelectTrigger
+              size="sm"
+              aria-label="Level"
+              className="w-full sm:w-36"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {LEVELS.map((l) => (
+                <SelectItem key={l.value} value={l.value}>
+                  {l.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select
+            items={CATEGORIES}
+            value={category}
+            onValueChange={(v) => v && setCategory(v as string)}
+          >
+            <SelectTrigger
+              size="sm"
+              aria-label="Category"
+              className="w-full sm:w-52"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {CATEGORIES.map((c) => (
+                <SelectItem key={c.value} value={c.value}>
+                  {c.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <InputGroup size="sm" className="w-full sm:w-80">
           <InputGroupInput
             value={search}
             onValueChange={(value) => setSearch(value)}
@@ -195,7 +210,7 @@ export function AdminLogs({
             onPressedChange={setLive}
             aria-label="Follow new entries"
           >
-            <RadioIcon className={cn(live && 'text-success')} />
+            <ActivityIcon className={cn(live && 'text-success')} />
             Live
           </Toggle>
           <Button
@@ -250,8 +265,8 @@ export function AdminLogs({
         >
           {/* One table at every width. On a phone the time, level and category columns
               give way to a line above the message. */}
-          <Table dense aria-label="Server log">
-            <TableHeader className="sticky top-0 z-10 bg-card">
+          <Table size="sm" aria-label="Server log">
+            <TableHeader className="sticky top-0 z-10 bg-card max-md:sr-only">
               <TableRow>
                 <TableHead className="w-0 whitespace-nowrap max-md:hidden">
                   Time

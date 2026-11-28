@@ -41,12 +41,12 @@ import {
   toast,
 } from '@zonsh/ui'
 import {
-  EllipsisIcon,
+  CloseIcon,
   LayersIcon,
+  MoreIcon,
   PlusIcon,
-  Trash2Icon,
-  XIcon,
-} from 'lucide-react'
+  TrashIcon,
+} from 'licht-icons/react'
 import { RouteErrorComponent } from '@/components/route-error'
 import {
   addToCollection,
@@ -68,6 +68,7 @@ import { Page } from '@/components/page'
 import { PageHeader, SectionTitle } from '@/components/page-header'
 import {
   POSTER_GRID,
+  PosterCaption,
   PosterSkeleton,
   SeriesPoster,
 } from '@/components/series-poster'
@@ -125,13 +126,16 @@ function CollectionsPage() {
         facts={
           collections.length
             ? countLabel(collections.length, 'collection')
-            : undefined
+            : 'Shelves of your own'
         }
+        // An empty page has its own button, in the empty state.
         actions={
-          <Button onClick={() => setCreateOpen(true)}>
-            <PlusIcon />
-            New collection
-          </Button>
+          collections.length > 0 && (
+            <Button onClick={() => setCreateOpen(true)}>
+              <PlusIcon />
+              New collection
+            </Button>
+          )
         }
       />
 
@@ -146,8 +150,9 @@ function CollectionsPage() {
             for each reader. Add series to it from their pages.
           </EmptyDescription>
           <EmptyActions>
-            <Button variant="secondary" onClick={() => setCreateOpen(true)}>
-              Create a collection
+            <Button onClick={() => setCreateOpen(true)}>
+              <PlusIcon />
+              New collection
             </Button>
           </EmptyActions>
         </Empty>
@@ -362,11 +367,11 @@ function CollectionDetail({
               />
             }
           >
-            <EllipsisIcon />
+            <MoreIcon />
           </MenuTrigger>
           <MenuContent align="end">
             <MenuItem variant="destructive" onClick={onDelete}>
-              <Trash2Icon />
+              <TrashIcon />
               Delete collection
             </MenuItem>
           </MenuContent>
@@ -405,12 +410,10 @@ function CollectionDetail({
                   fallback={displaySeriesName(item.series_name)}
                   imgClassName="group-hover/poster:scale-[1.03]"
                 />
-                <p className="mt-3 truncate text-[15px] leading-snug text-foreground">
-                  {displaySeriesName(item.series_name)}
-                </p>
-                <p className="mt-0.5 font-mono text-[12px] text-muted-foreground tabular-nums">
-                  {countLabel(item.book_count, 'book')}
-                </p>
+                <PosterCaption
+                  title={displaySeriesName(item.series_name)}
+                  meta={countLabel(item.book_count, 'book')}
+                />
               </Link>
               <Button
                 variant="secondary"
@@ -422,7 +425,7 @@ function CollectionDetail({
                   '[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within/item:opacity-100 [@media(hover:hover)]:group-hover/item:opacity-100',
                 )}
               >
-                <XIcon />
+                <CloseIcon />
               </Button>
             </li>
           ))}

@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react'
 import { Spinner } from '@zonsh/ui'
-import { RefreshCwIcon } from 'lucide-react'
+import { RefreshCwIcon } from 'licht-icons/react'
 
 const THRESHOLD = 80 // px pulled before a release refreshes
 const MAX_PULL = 120

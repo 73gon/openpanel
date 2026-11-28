@@ -415,8 +415,11 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          # `latest` is the newest build of either channel. Stable tags are rare (only v0.0.1 so
+          # far), so tying `latest` to them left `docker compose up` on a March build. Once stable
+          # releases come regularly, enable it for tags only again (github.ref_type == 'tag').
           tags: |
-            type=raw,value=latest,enable=${{ github.ref_type == 'tag' }}
+            type=raw,value=latest,enable=${{ github.event_name == 'push' }}
             type=raw,value=${{ steps.meta.outputs.version }}
             type=raw,value=nightly,enable=${{ github.ref_type != 'tag' }}
 

@@ -34,25 +34,25 @@ import {
   EmptyTitle,
   Eyebrow,
   Heading,
-  Progress,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Skeleton,
   Spinner,
 } from '@zonsh/ui'
 import {
-  ArrowDownWideNarrowIcon,
-  ArrowUpNarrowWideIcon,
+  CloseIcon,
   DownloadIcon,
-  LibraryBigIcon,
+  FilterIcon,
+  LibraryIcon,
   PlayIcon,
   SearchXIcon,
-  SlidersHorizontalIcon,
+  SortAscendingIcon,
+  SortDescendingIcon,
   WifiOffIcon,
-  XIcon,
-} from 'lucide-react'
+} from 'licht-icons/react'
 import { type SectionVisibility, defaultSections } from '@/lib/types'
 import {
   type ContinueReadingItem,
@@ -77,8 +77,12 @@ import { queryClient, queryKeys } from '@/lib/query'
 import { useAppStore } from '@/lib/store'
 import { cn, countLabel, stripTitleZeros } from '@/lib/utils'
 import type { LibrarySearch, LibrarySort } from '@/routes/index'
-import { Backdrop } from '@/components/backdrop'
-import { Cover, CoverProgress } from '@/components/cover'
+import {
+  ArtBackdrop,
+  Cover,
+  CoverProgress,
+  ReadingBar,
+} from '@/components/cover'
 import { useLibraryGrouping } from '@/lib/library-grouping'
 import { Page } from '@/components/page'
 import { PageHeader } from '@/components/page-header'
@@ -87,6 +91,8 @@ import { Shelf } from '@/components/shelf'
 import {
   POSTER_GAP,
   POSTER_GRID,
+  PosterCaption,
+  PosterSkeleton,
   SHELF_TILE,
   SeriesPoster,
   posterColumns,
@@ -152,9 +158,9 @@ function OnlineHome() {
   return (
     <PullToRefresh onRefresh={handleRefresh}>
       <div className="relative">
-        {hero && <HeroBackdrop seriesId={hero.series_id} />}
+        {hero && <HeroBackdrop item={hero} />}
         {/* The whole width on a desktop: a wide screen shows more series, not more margin. */}
-        <Page className="relative flex max-w-none flex-col gap-14 sm:gap-16">
+        <Page className="relative flex max-w-none flex-col gap-12 sm:gap-16">
           <h1 className="sr-only">Library</h1>
 
           {hero && <ContinueHero item={hero} />}
@@ -198,14 +204,26 @@ function OnlineHome() {
   )
 }
 
-/** The banner of the series being read, behind the top of the page, when AniList has one. */
-function HeroBackdrop({ seriesId }: { seriesId: string }) {
+/**
+ * The art of the series being read behind the hero: its AniList banner, or its cover as a wash
+ * of colour. It holds on the right, beside the text, and is gone into the ground before the
+ * first shelf.
+ */
+function HeroBackdrop({ item }: { item: ContinueReadingItem }) {
   const { data: meta } = useQuery({
-    queryKey: queryKeys.seriesMetadata(seriesId),
-    queryFn: () => fetchSeriesMetadata(seriesId),
+    queryKey: queryKeys.seriesMetadata(item.series_id),
+    queryFn: () => fetchSeriesMetadata(item.series_id),
     staleTime: 10 * 60_000,
   })
-  return <Backdrop src={meta?.banner_url} className="h-[26rem] sm:h-[30rem]" />
+  return (
+    <ArtBackdrop
+      banner={meta?.banner_url}
+      cover={meta ? (meta.cover_url ?? item.cover_url) : undefined}
+      fade="40%"
+      // A phone sets the words beside the cover, where the art would be: none there.
+      className="h-[28rem] opacity-70 max-sm:hidden"
+    />
+  )
 }
 
 function readPercent(item: ContinueReadingItem): number {
@@ -214,19 +232,74 @@ function readPercent(item: ContinueReadingItem): number {
     : 0
 }
 
+/** The hero's layout, shared with the loading skeleton so nothing moves when it arrives. */
+const HERO_GRID =
+  "grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-5 gap-y-6 [grid-template-areas:'cover_text'_'actions_actions'] sm:grid-cols-[12rem_minmax(0,1fr)] sm:grid-rows-[1fr_auto] sm:gap-x-10 sm:gap-y-7 sm:[grid-template-areas:'cover_text'_'cover_actions'] lg:grid-cols-[14.5rem_minmax(0,1fr)] lg:gap-x-12"
+
 /**
- * The book read last: its cover, where the reader stopped, and the one primary action. On a
- * phone the cover sits beside the title and the actions run under both, so the shelves below
- * start on the first screen.
+ * The home page while it loads, in the page's own shape: the hero (cover, words, two buttons),
+ * then a shelf, then the start of the grid. Nothing jumps when the library arrives.
+ */
+export function HomeSkeleton() {
+  return (
+    <Page
+      aria-busy="true"
+      className="flex max-w-none flex-col gap-12 sm:gap-16"
+    >
+      <span className="sr-only">Loading your library…</span>
+      <div aria-hidden className={HERO_GRID}>
+        <Skeleton
+          shape="item"
+          className="aspect-[5/7] w-full self-end rounded-[calc(var(--radius-button)/2)] [grid-area:cover]"
+        />
+        <div className="flex min-w-0 flex-col gap-3 self-end [grid-area:text] sm:gap-4">
+          <Skeleton shape="text" className="w-32" />
+          <Skeleton shape="text" className="h-8 w-3/4 max-w-md sm:h-12" />
+          <Skeleton shape="text" className="w-full max-w-sm" />
+          <Skeleton shape="text" className="h-1.5 w-full max-w-sm" />
+        </div>
+        <div className="flex gap-3 [grid-area:actions]">
+          <Skeleton
+            shape="button"
+            className="min-h-(--control-h-lg) flex-1 sm:w-48 sm:flex-none"
+          />
+          <Skeleton shape="button" className="min-h-(--control-h-lg) w-28" />
+        </div>
+      </div>
+      <div aria-hidden>
+        <Skeleton shape="text" className="mb-4 h-6 w-40" />
+        {/* A shelf's covers: a phone's peek, and from sm the grid's columns, one row. */}
+        <div className="flex gap-4 overflow-hidden sm:hidden">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <PosterSkeleton key={i} className={SHELF_TILE} />
+          ))}
+        </div>
+        <div
+          className={cn(
+            POSTER_GRID,
+            'grid-rows-[auto] auto-rows-[0] gap-y-0 overflow-hidden max-sm:hidden',
+          )}
+        >
+          {Array.from({ length: 10 }).map((_, i) => (
+            <PosterSkeleton key={i} />
+          ))}
+        </div>
+      </div>
+    </Page>
+  )
+}
+
+/**
+ * The book read last: its cover, larger than anything on the shelves below, where the reader
+ * stopped, and the one primary action. On a phone the cover sits beside the title and the
+ * actions run under both, so the shelves below start on the first screen.
  */
 function ContinueHero({ item }: { item: ContinueReadingItem }) {
   const pct = readPercent(item)
   const name = displaySeriesName(item.series_name)
+  const book = stripTitleZeros(item.book_title)
   return (
-    <section
-      aria-labelledby="continue-title"
-      className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-5 gap-y-6 [grid-template-areas:'cover_text'_'actions_actions'] sm:grid-cols-[11rem_minmax(0,1fr)] sm:grid-rows-[1fr_auto] sm:gap-x-10 sm:gap-y-6 sm:[grid-template-areas:'cover_text'_'cover_actions']"
-    >
+    <section aria-labelledby="continue-title" className={HERO_GRID}>
       <Link
         to="/read/$bookId"
         params={{ bookId: item.book_id }}
@@ -240,23 +313,19 @@ function ContinueHero({ item }: { item: ContinueReadingItem }) {
           imgClassName="group-hover/poster:scale-[1.03]"
         />
       </Link>
-      <div className="flex min-w-0 flex-col gap-3 self-end [grid-area:text] sm:gap-4">
+      <div className="flex max-w-xl min-w-0 flex-col gap-3 self-end [grid-area:text] sm:gap-4">
         <Eyebrow>Continue reading</Eyebrow>
         <Heading
           level={2}
           id="continue-title"
-          className="max-sm:line-clamp-3 max-sm:text-[26px]"
+          className="text-balance max-sm:line-clamp-3 max-sm:text-[26px] lg:text-[56px] lg:leading-[1.04]"
         >
           {name}
         </Heading>
-        <p className="m-0 font-mono text-[12px] tracking-wide text-foreground-soft uppercase tabular-nums">
-          {stripTitleZeros(item.book_title)} · Page {item.page} of{' '}
-          {item.total_pages}
-        </p>
-        <Progress
+        <ReadingBar
           value={pct}
-          aria-label={`${pct}% of ${stripTitleZeros(item.book_title)} read`}
-          className="max-w-xs"
+          label={`${book} · page ${item.page} of ${item.total_pages}`}
+          className="max-w-sm"
         />
       </div>
       <div className="flex gap-3 [grid-area:actions] max-sm:[&>*:first-child]:flex-1">
@@ -279,7 +348,7 @@ function ContinueHero({ item }: { item: ContinueReadingItem }) {
             />
           }
         >
-          Series<span className="max-sm:hidden"> details</span>
+          Series
         </Button>
       </div>
     </section>
@@ -304,12 +373,10 @@ const ContinueCard = memo(function ContinueCard({
       >
         {pct > 0 && <CoverProgress value={pct} label={`${pct}% read`} />}
       </Cover>
-      <p className="mt-3 truncate text-[15px] leading-snug text-foreground">
-        {displaySeriesName(item.series_name)}
-      </p>
-      <p className="mt-0.5 truncate font-mono text-[12px] text-muted-foreground tabular-nums">
-        {stripTitleZeros(item.book_title)} · {item.page}/{item.total_pages}
-      </p>
+      <PosterCaption
+        title={displaySeriesName(item.series_name)}
+        meta={`${stripTitleZeros(item.book_title)} · ${item.page}/${item.total_pages}`}
+      />
     </Link>
   )
 })
@@ -466,7 +533,7 @@ function LibrarySection() {
                 navigate({ search: {}, replace: true, resetScroll: false })
               }
             >
-              <XIcon />
+              <CloseIcon />
               Clear
             </Button>
           )}
@@ -534,7 +601,7 @@ function LibrarySection() {
       ) : (
         <Empty>
           <EmptyMedia>
-            <LibraryBigIcon />
+            <LibraryIcon />
           </EmptyMedia>
           <EmptyTitle render={<h3 />}>Your library is empty</EmptyTitle>
           <EmptyDescription>
@@ -629,11 +696,7 @@ function LibraryControls({
               onChange({ dir: dir === 'asc' ? 'desc' : undefined })
             }
           >
-            {dir === 'asc' ? (
-              <ArrowUpNarrowWideIcon />
-            ) : (
-              <ArrowDownWideNarrowIcon />
-            )}
+            {dir === 'asc' ? <SortAscendingIcon /> : <SortDescendingIcon />}
           </Button>
         </div>,
       )}
@@ -737,7 +800,7 @@ function FilterSheet({
       <DrawerTrigger
         render={<Button variant="secondary" size="sm" className="sm:hidden" />}
       >
-        <SlidersHorizontalIcon />
+        <FilterIcon />
         Sort and filter
         {activeCount > 0 && (
           <span className="font-mono text-xs text-muted-foreground tabular-nums">
@@ -766,11 +829,30 @@ function FilterSheet({
   )
 }
 
+/** Past this many series, the grid renders only the rows near the screen. */
+const VIRTUAL_FROM = 150
+
 /**
- * The library's posters, rendered a row at a time as they near the screen: large libraries
- * keep a small page. Columns follow the column's width, like POSTER_GRID.
+ * The library's posters. A small library is a plain grid; a large one renders a row at a time
+ * as the rows near the screen, so it keeps a small page.
  */
 function SeriesGrid({ series }: { series: Series[] }) {
+  if (series.length < VIRTUAL_FROM) {
+    return (
+      <ul className={cn(POSTER_GRID, 'm-0 list-none p-0')}>
+        {series.map((s) => (
+          <li key={s.id}>
+            <SeriesPoster series={s} />
+          </li>
+        ))}
+      </ul>
+    )
+  }
+  return <VirtualGrid series={series} />
+}
+
+/** Columns follow the column's width, like POSTER_GRID. */
+function VirtualGrid({ series }: { series: Series[] }) {
   const ref = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
   const [scrollMargin, setScrollMargin] = useState(0)
@@ -792,11 +874,12 @@ function SeriesGrid({ series }: { series: Series[] }) {
 
   const cols = width ? posterColumns(width, window.innerWidth) : 2
   const posterWidth = width ? (width - (cols - 1) * POSTER_GAP) / cols : 160
-  // Cover (5:7 plus its edge), the two lines under it and the row gap.
-  const rowEstimate = Math.round(posterWidth * 1.4 + 2 + 12 + 21 + 20 + 32)
+  // Cover (5:7 plus its edge), the two-line title and the meta line under it, and the row gap.
+  const rowEstimate = Math.round(posterWidth * 1.4 + 2 + 12 + 42 + 22 + 32)
+  const rows = Math.ceil(series.length / cols)
 
   const virtualizer = useWindowVirtualizer({
-    count: Math.ceil(series.length / cols),
+    count: rows,
     estimateSize: () => rowEstimate,
     overscan: 3,
     scrollMargin,
@@ -817,7 +900,11 @@ function SeriesGrid({ series }: { series: Series[] }) {
           key={row.key}
           data-index={row.index}
           ref={virtualizer.measureElement}
-          className="absolute inset-x-0 top-0 grid gap-x-4 pb-8"
+          className={cn(
+            'absolute inset-x-0 top-0 grid gap-x-4',
+            // The last row ends the page: no gap after it.
+            row.index < rows - 1 && 'pb-8',
+          )}
           style={{
             gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
             transform: `translateY(${row.start - virtualizer.options.scrollMargin}px)`,
@@ -900,12 +987,10 @@ function OfflineHome() {
                   fallback={displaySeriesName(group.seriesName)}
                   imgClassName="group-hover/poster:scale-[1.03]"
                 />
-                <p className="mt-3 truncate text-[15px] leading-snug">
-                  {displaySeriesName(group.seriesName)}
-                </p>
-                <p className="mt-0.5 font-mono text-[12px] text-muted-foreground tabular-nums">
-                  {countLabel(group.completedBooks, 'book')} downloaded
-                </p>
+                <PosterCaption
+                  title={displaySeriesName(group.seriesName)}
+                  meta={`${countLabel(group.completedBooks, 'book')} downloaded`}
+                />
               </Link>
             </li>
           ))}

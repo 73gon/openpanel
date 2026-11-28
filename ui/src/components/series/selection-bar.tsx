@@ -1,5 +1,5 @@
 import { Spinner, Toolbar, ToolbarButton, ToolbarSeparator } from '@zonsh/ui'
-import { CheckIcon, CircleDashedIcon } from 'lucide-react'
+import { CheckIcon, HourglassIcon } from 'licht-icons/react'
 
 /** The actions on the books ticked in select mode, floating at the bottom of the screen. */
 export function SelectionBar({
@@ -46,7 +46,7 @@ export function SelectionBar({
           disabled={!count || busy}
           aria-label="Mark unread"
         >
-          <CircleDashedIcon />
+          <HourglassIcon />
           <span className="max-sm:hidden">Mark unread</span>
         </ToolbarButton>
         <ToolbarSeparator />

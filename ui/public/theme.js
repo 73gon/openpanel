@@ -21,8 +21,17 @@
       dark = matchMedia('(prefers-color-scheme: dark)').matches
     } catch (e) {}
   }
-  document.documentElement.classList.toggle('dark', dark)
-  // The browser's bar takes the page tone (zon/ui's PAGE_TONE); ThemeProvider keeps it after this.
+  var root = document.documentElement
+  root.classList.toggle('dark', dark)
+  // OpenPanel's design and the reader's colour (src/theme/theme.ts: keep the ids in step).
+  root.setAttribute('data-design', 'panel')
+  var accent = null
+  try {
+    accent = localStorage.getItem('openpanel-accent')
+  } catch (e) {}
+  if (accent === 'brass' || accent === 'plum' || accent === 'ink')
+    root.setAttribute('data-accent', accent)
+  // The browser's bar takes the page's warm ground (src/theme); useThemeColorMeta keeps it after this.
   var meta = document.querySelector('meta[name="theme-color"]:not([media])')
-  if (meta) meta.content = dark ? '#141414' : '#f9f9f9'
+  if (meta) meta.content = dark ? '#030100' : '#fffbf6'
 })()

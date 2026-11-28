@@ -19,7 +19,7 @@ import {
   Progress,
   Spinner,
 } from '@zonsh/ui'
-import { ArrowRightIcon, CheckIcon, CircleCheckIcon } from 'lucide-react'
+import { ArrowRightIcon, CheckCircleIcon, CheckIcon } from 'licht-icons/react'
 import {
   createLibrary,
   startScan,
@@ -226,7 +226,7 @@ export function AdminSetupWizard({ onComplete }: AdminSetupWizardProps) {
 
         {step === 2 && (
           <section className="flex flex-col items-start gap-5">
-            <CircleCheckIcon className="size-6 text-success" aria-hidden />
+            <CheckCircleIcon className="size-6 text-success" aria-hidden />
             <div className="flex flex-col gap-2">
               <Heading level={3} as="h2">
                 Your library is ready

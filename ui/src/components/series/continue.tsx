@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { Button } from '@zonsh/ui'
-import { PlayIcon, RotateCcwIcon } from 'lucide-react'
+import { PlayIcon, RefreshCcwIcon } from 'licht-icons/react'
 import type { SeriesContinueResponse } from '@/lib/api'
 import { cn, stripTitleZeros } from '@/lib/utils'
 
@@ -17,10 +17,17 @@ export function continueSearch(info: SeriesContinueResponse) {
   return { page: info.action === 'continue' ? info.page : 1 }
 }
 
-export function ContinueButton({ info }: { info: SeriesContinueResponse }) {
+export function ContinueButton({
+  info,
+  className,
+}: {
+  info: SeriesContinueResponse
+  className?: string
+}) {
   return (
     <Button
       size="lg"
+      className={className}
       nativeButton={false}
       render={
         <Link
@@ -30,7 +37,7 @@ export function ContinueButton({ info }: { info: SeriesContinueResponse }) {
         />
       }
     >
-      {info.action === 'reread' ? <RotateCcwIcon /> : <PlayIcon />}
+      {info.action === 'reread' ? <RefreshCcwIcon /> : <PlayIcon />}
       {continueLabel(info)}
     </Button>
   )

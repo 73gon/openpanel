@@ -14,7 +14,6 @@ import {
   MenuItem,
   MenuSeparator,
   MenuTrigger,
-  Progress,
   Skeleton,
   Tag,
   Toggle,
@@ -25,14 +24,14 @@ import {
 import {
   ArrowLeftIcon,
   DownloadIcon,
-  EllipsisIcon,
-  LayoutGridIcon,
+  GridIcon,
   LinkIcon,
   ListChecksIcon,
   ListIcon,
+  MoreIcon,
   RefreshCwIcon,
   StarIcon,
-} from 'lucide-react'
+} from 'licht-icons/react'
 import {
   fetchBooks,
   fetchSeriesBookProgress,
@@ -73,8 +72,7 @@ import {
   InstallPrompt,
   SelectionBar,
 } from '@/components/series'
-import { Backdrop } from '@/components/backdrop'
-import { Cover } from '@/components/cover'
+import { ArtBackdrop, Cover, ReadingBar } from '@/components/cover'
 import { DownloadIndicator } from '@/components/download-indicator'
 import { Overview } from '@/components/overview'
 import { Page } from '@/components/page'
@@ -89,7 +87,7 @@ function SeriesDetailSkeleton() {
       <div className="grid gap-8 md:grid-cols-[13rem_minmax(0,1fr)] md:gap-12 lg:grid-cols-[15rem_minmax(0,1fr)]">
         <Skeleton
           shape="item"
-          className="aspect-[5/7] w-40 rounded-none sm:w-48 md:w-full"
+          className="aspect-[5/7] w-28 rounded-[calc(var(--radius-button)/2)] sm:w-40 md:w-full"
         />
         <div className="flex flex-col gap-4">
           <Skeleton shape="text" className="h-10 w-3/4" />
@@ -205,17 +203,14 @@ function SeriesDetail() {
     })
   }, [])
 
-  const refreshProgress = useCallback(
-    async () => {
-      const [progressMap, freshContinue] = await Promise.all([
-        fetchSeriesBookProgress(seriesId),
-        fetchSeriesContinue(seriesId).catch(() => null),
-      ])
-      setProgress({ ...progressMap })
-      setContinueInfo(freshContinue)
-    },
-    [seriesId],
-  )
+  const refreshProgress = useCallback(async () => {
+    const [progressMap, freshContinue] = await Promise.all([
+      fetchSeriesBookProgress(seriesId),
+      fetchSeriesContinue(seriesId).catch(() => null),
+    ])
+    setProgress({ ...progressMap })
+    setContinueInfo(freshContinue)
+  }, [seriesId])
 
   const handleBulkMark = async (isCompleted: boolean) => {
     const ids = Array.from(selectedBooks)
@@ -403,142 +398,169 @@ function SeriesDetail() {
   return (
     <PullToRefresh onRefresh={handlePullRefresh}>
       <div className="relative">
-        <Backdrop
-          src={metadata?.banner_url}
-          className="h-[28rem] sm:h-[32rem]"
+        <ArtBackdrop
+          banner={metadata?.banner_url}
+          cover={metadata ? cover : undefined}
+          fade="30%"
+          // A phone sets the title and facts on the right, where the art is strongest.
+          className="h-[17rem] max-md:opacity-50 sm:h-[20rem] md:h-[22rem]"
         />
-        <Page className="relative flex flex-col gap-14 sm:gap-16">
-          <div className="flex flex-col gap-8">
+        <Page className="relative flex flex-col gap-12 sm:gap-16">
+          <div className="flex flex-col gap-5 sm:gap-8">
+            {/* On a phone, a full 44px target, close under the status bar (the page's top
+                padding already clears the notch). */}
             <Button
               variant="ghost"
-              size="sm"
               onClick={goBack}
-              className="-ml-3 self-start"
+              className="-ml-3 self-start max-sm:-mt-5 max-sm:min-h-11 sm:min-h-(--control-h-sm)"
             >
               <ArrowLeftIcon />
               {canGoBack ? 'Back' : 'Library'}
             </Button>
 
-            <header className="grid gap-8 md:grid-cols-[13rem_minmax(0,1fr)] md:gap-12 lg:grid-cols-[15rem_minmax(0,1fr)]">
+            {/* A phone: the cover beside the title and facts, the actions across the width
+                under both, then what the series is about. Wider: the cover is a column of
+                its own and the rest runs down beside it. */}
+            <header className="grid grid-cols-[7rem_minmax(0,1fr)] gap-x-5 gap-y-6 [grid-template-areas:'cover_title'_'actions_actions'_'about_about'] sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-x-8 md:grid-cols-[13rem_minmax(0,1fr)] md:grid-rows-[auto_auto_1fr] md:gap-x-12 md:gap-y-7 md:[grid-template-areas:'cover_title'_'cover_actions'_'cover_about'] lg:grid-cols-[15rem_minmax(0,1fr)]">
               <Cover
                 src={cover}
                 loading="eager"
                 fallback={title}
-                className="w-40 self-start sm:w-48 md:w-full"
+                className="self-start [grid-area:cover]"
               />
 
-              <div className="flex min-w-0 flex-col gap-5">
-                <div className="flex flex-col gap-3">
-                  <Heading level={2} as="h1">
-                    {title}
-                  </Heading>
-                  {romaji && (
-                    <p className="m-0 text-[15px] text-foreground-soft">
-                      {romaji}
-                    </p>
-                  )}
-                  {loaderData.group && (
-                    <StoryPart group={loaderData.group} seriesId={seriesId} />
-                  )}
-                </div>
-
-                <SeriesFacts metadata={metadata} />
-
-                {!!metadata?.genres?.length && (
-                  <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-                    {metadata.genres.map((genre) => (
-                      <li key={genre}>
-                        <Link
-                          to="/"
-                          search={{ genre }}
-                          className="block rounded-item focus-ring"
-                        >
-                          <Tag
-                            variant="muted"
-                            className="transition-colors duration-(--duration) hover:text-foreground"
-                          >
-                            {genre}
-                          </Tag>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
+              <div className="flex min-w-0 flex-col gap-3 self-center [grid-area:title] md:self-start">
+                <Heading
+                  level={2}
+                  as="h1"
+                  className="text-balance max-sm:line-clamp-4 max-sm:text-[26px]"
+                >
+                  {title}
+                </Heading>
+                {romaji && (
+                  <p className="m-0 text-[15px] text-foreground-soft max-sm:line-clamp-2 max-sm:text-[13px]">
+                    {romaji}
+                  </p>
                 )}
-
-                {metadata?.description && (
-                  <Overview
-                    text={metadata.description.replace(/<[^>]*>/g, '')}
-                  />
+                {loaderData.group && (
+                  <StoryPart group={loaderData.group} seriesId={seriesId} />
                 )}
+                <SeriesFacts
+                  metadata={metadata}
+                  have={books.length}
+                  unit={bookLabel}
+                />
+              </div>
 
-                {metadata?.author && (
-                  <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-[15px]">
-                    <dt className="eyebrow self-center">Author</dt>
-                    <dd className="m-0 text-foreground-soft">
-                      {metadata.author}
-                    </dd>
-                  </dl>
-                )}
-
-                <div ref={actionsRef} className="mt-2 flex flex-col gap-5">
-                  <div className="flex flex-wrap items-center gap-3">
-                    {continueInfo && <ContinueButton info={continueInfo} />}
-                    <CollectionMenu seriesId={seriesId} seriesName={title} />
-                    {(isAdmin || isPWA) && (
-                      <Menu>
-                        <MenuTrigger
-                          render={
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              aria-label="More actions"
-                            />
-                          }
-                        >
-                          <EllipsisIcon />
-                        </MenuTrigger>
-                        <MenuContent align="end" className="min-w-56">
-                          {isPWA && (
-                            <MenuItem
-                              onClick={handleDownloadAll}
-                              disabled={pending.length === 0}
-                            >
-                              <DownloadIcon />
-                              {allDownloaded
-                                ? 'All downloaded'
-                                : 'Download all'}
-                            </MenuItem>
-                          )}
-                          {isPWA && isAdmin && <MenuSeparator />}
-                          {isAdmin && (
-                            <>
-                              <MenuItem onClick={() => setAnilistOpen(true)}>
-                                <LinkIcon />
-                                Match on AniList…
-                              </MenuItem>
-                              <MenuItem
-                                onClick={handleRescan}
-                                disabled={rescanning}
-                              >
-                                <RefreshCwIcon />
-                                {rescanning ? 'Rescanning…' : 'Rescan series'}
-                              </MenuItem>
-                            </>
-                          )}
-                        </MenuContent>
-                      </Menu>
-                    )}
-                  </div>
-                  {continueInfo?.action === 'continue' && (
-                    <Progress
-                      value={Math.round(continueInfo.progress_percent)}
-                      label={`${stripTitleZeros(continueInfo.book_title)} · page ${continueInfo.page} of ${continueInfo.total_pages}`}
-                      showValue
-                      className="max-w-sm"
+              <div
+                ref={actionsRef}
+                className="flex min-w-0 flex-col gap-4 [grid-area:actions] sm:w-fit"
+              >
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 sm:flex sm:flex-wrap sm:items-center">
+                  {continueInfo && (
+                    <ContinueButton
+                      info={continueInfo}
+                      className="col-span-2"
                     />
                   )}
+                  <CollectionMenu
+                    seriesId={seriesId}
+                    seriesName={title}
+                    className={isAdmin || isPWA ? undefined : 'col-span-2'}
+                  />
+                  {(isAdmin || isPWA) && (
+                    <Menu>
+                      <MenuTrigger
+                        render={
+                          <Button
+                            variant="secondary"
+                            size="lg"
+                            aria-label="More actions"
+                            className="w-(--control-h-lg) px-0"
+                          />
+                        }
+                      >
+                        <MoreIcon />
+                      </MenuTrigger>
+                      <MenuContent align="end" className="min-w-56">
+                        {isPWA && (
+                          <MenuItem
+                            onClick={handleDownloadAll}
+                            disabled={pending.length === 0}
+                          >
+                            <DownloadIcon />
+                            {allDownloaded ? 'All downloaded' : 'Download all'}
+                          </MenuItem>
+                        )}
+                        {isPWA && isAdmin && <MenuSeparator />}
+                        {isAdmin && (
+                          <>
+                            <MenuItem onClick={() => setAnilistOpen(true)}>
+                              <LinkIcon />
+                              Match on AniList…
+                            </MenuItem>
+                            <MenuItem
+                              onClick={handleRescan}
+                              disabled={rescanning}
+                            >
+                              <RefreshCwIcon />
+                              {rescanning ? 'Rescanning…' : 'Rescan series'}
+                            </MenuItem>
+                          </>
+                        )}
+                      </MenuContent>
+                    </Menu>
+                  )}
                 </div>
+                {continueInfo?.action === 'continue' && (
+                  <ReadingBar
+                    value={continueInfo.progress_percent}
+                    label={`${stripTitleZeros(continueInfo.book_title)} · page ${continueInfo.page} of ${continueInfo.total_pages}`}
+                    // As wide as the buttons above it, so it ends where they do.
+                    className="w-full"
+                  />
+                )}
               </div>
+
+              {(metadata?.description ||
+                metadata?.author ||
+                !!metadata?.genres?.length) && (
+                <div className="flex min-w-0 flex-col gap-5 [grid-area:about] max-md:border-t max-md:border-border/60 max-md:pt-6">
+                  {metadata?.description && (
+                    <Overview
+                      text={metadata.description.replace(/<[^>]*>/g, '')}
+                    />
+                  )}
+                  {!!metadata?.genres?.length && (
+                    <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
+                      {metadata.genres.map((genre) => (
+                        <li key={genre}>
+                          <Link
+                            to="/"
+                            search={{ genre }}
+                            className="block rounded-item focus-ring"
+                          >
+                            <Tag
+                              variant="muted"
+                              className="transition-colors duration-(--duration) hover:text-foreground"
+                            >
+                              {genre}
+                            </Tag>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {metadata?.author && (
+                    <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-[15px]">
+                      <dt className="eyebrow self-center">Author</dt>
+                      <dd className="m-0 text-foreground-soft">
+                        {metadata.author}
+                      </dd>
+                    </dl>
+                  )}
+                </div>
+              )}
             </header>
           </div>
 
@@ -586,7 +608,7 @@ function SeriesDetail() {
                     <ListIcon />
                   </ToggleGroupItem>
                   <ToggleGroupItem value="grid" aria-label="Grid">
-                    <LayoutGridIcon />
+                    <GridIcon />
                   </ToggleGroupItem>
                 </ToggleGroup>
                 {!showChapters && (
@@ -685,19 +707,33 @@ function SeriesDetail() {
   )
 }
 
-/** Status, years, length and score in Licht Mono: the facts people scan for. */
-function SeriesFacts({ metadata }: { metadata: SeriesMetadata | null }) {
+/**
+ * Status, years, length and score in Licht Mono: the facts people scan for. The length is told
+ * in the library's own unit (volumes beside a list of volumes), and as how much of it is here
+ * when the library holds only some: "3 of 11 volumes".
+ */
+function SeriesFacts({
+  metadata,
+  have,
+  unit,
+}: {
+  metadata: SeriesMetadata | null
+  /** Books in the library. */
+  have: number
+  unit: 'volume' | 'chapter'
+}) {
   if (!metadata) return null
   const years = metadata.start_year
     ? metadata.end_year && metadata.end_year !== metadata.start_year
       ? `${metadata.start_year}–${metadata.end_year}`
       : String(metadata.start_year)
     : null
-  const length = metadata.chapters
-    ? countLabel(metadata.chapters, 'chapter')
-    : metadata.volumes
-      ? countLabel(metadata.volumes, 'volume')
-      : null
+  const published = unit === 'volume' ? metadata.volumes : metadata.chapters
+  const length = published
+    ? have > 0 && have < published
+      ? `${have} of ${countLabel(published, unit)}`
+      : countLabel(published, unit)
+    : null
   const facts = [
     metadata.status ? formatStatus(metadata.status) : null,
     years,
@@ -706,9 +742,15 @@ function SeriesFacts({ metadata }: { metadata: SeriesMetadata | null }) {
   if (facts.length === 0 && !metadata.score) return null
 
   return (
-    <p className="m-0 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[12px] tracking-wide text-foreground-soft uppercase tabular-nums">
+    <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] tracking-wide sm:gap-x-4 text-foreground-soft uppercase tabular-nums sm:text-[12px]">
       {facts.map((fact) => (
-        <span key={fact}>{fact}</span>
+        // A phone keeps the line to status and length, and the score after them.
+        <span
+          key={fact}
+          className={fact === years ? 'max-sm:hidden' : undefined}
+        >
+          {fact}
+        </span>
       ))}
       {!!metadata.score && (
         <span className="flex items-center gap-1">

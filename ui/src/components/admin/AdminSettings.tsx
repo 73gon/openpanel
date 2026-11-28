@@ -1,4 +1,4 @@
-import { Fragment, useState, useEffect, useRef, type ReactNode } from 'react'
+import { Fragment, useState, useEffect, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   Alert,
@@ -29,14 +29,14 @@ import {
   toast,
 } from '@zonsh/ui'
 import {
-  CircleAlertIcon,
-  CircleCheckIcon,
+  AlertIcon,
+  ArrowUpRightIcon,
+  CheckCircleIcon,
   DatabaseIcon,
   DownloadIcon,
-  ExternalLinkIcon,
   InfoIcon,
-  Trash2Icon,
-} from 'lucide-react'
+  TrashIcon,
+} from 'licht-icons/react'
 import {
   checkForUpdates,
   deleteBackup,
@@ -59,6 +59,7 @@ import {
   useVersion,
 } from './queries'
 import type { ConfirmAction } from './types'
+import { SettingRow } from '@/components/setting-row'
 
 const SECTION = 'py-10 md:py-12 [&_[data-slot=section-label]]:mb-6'
 
@@ -147,21 +148,21 @@ export function AdminSettingsTab({
 
   return (
     <div>
-      <Section label="Scanning" className={SECTION}>
-        <Setting
+      {/* No rule of its own: the tabs' baseline is right above it. */}
+      <Section label="Scanning" className={cn(SECTION, 'border-t-0!')}>
+        <SettingRow
           title="Scan when the server starts"
           description="Look for new and changed files each time OpenPanel starts."
           first
+          inline
         >
           <Switch
             aria-label="Scan when the server starts"
             checked={settings.scan_on_startup}
-            onCheckedChange={(v) =>
-              handleSettingChange({ scan_on_startup: v })
-            }
+            onCheckedChange={(v) => handleSettingChange({ scan_on_startup: v })}
           />
-        </Setting>
-        <Setting
+        </SettingRow>
+        <SettingRow
           title="Look for changes"
           description="Notice files that are added, changed or removed, like those a downloader adds, and scan them in. A look only reads the folders, so it can be often."
         >
@@ -177,7 +178,7 @@ export function AdminSettingsTab({
               handleSettingChange({ auto_scan_interval_min: Number(value) })
             }
           />
-        </Setting>
+        </SettingRow>
       </Section>
 
       <UpdatesSection settings={settings} onChange={handleSettingChange} />
@@ -208,7 +209,7 @@ function SettingSelect({
       value={value}
       onValueChange={(next) => next && onChange(next as string)}
     >
-      <SelectTrigger aria-label={label} className="w-48">
+      <SelectTrigger aria-label={label} className="sm:w-48">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -388,7 +389,10 @@ function UpdatesSection({
 
   return (
     <Section label="Updates" className={SECTION}>
-      <div id="updates" className="flex scroll-mt-24 flex-wrap items-center gap-x-4 gap-y-2">
+      <div
+        id="updates"
+        className="flex scroll-mt-24 flex-wrap items-center gap-x-4 gap-y-2"
+      >
         {versionInfo ? (
           <>
             <span className="font-mono text-sm text-foreground tabular-nums">
@@ -406,7 +410,7 @@ function UpdatesSection({
           </span>
         )}
         {available && (
-          <Tag variant="info" dot>
+          <Tag tone="info" dot>
             {updateCheck?.latest_version
               ? `${updateCheck.latest_version} available`
               : 'Update available'}
@@ -419,7 +423,7 @@ function UpdatesSection({
         )}
       </div>
 
-      <Setting
+      <SettingRow
         title="Channel"
         description={
           settings.update_channel === 'nightly'
@@ -440,10 +444,10 @@ function UpdatesSection({
           <ToggleGroupItem value="stable">Stable</ToggleGroupItem>
           <ToggleGroupItem value="nightly">Nightly</ToggleGroupItem>
         </ToggleGroup>
-      </Setting>
+      </SettingRow>
 
       {behindChannel && (
-        <Alert variant="info" className="mt-6 max-w-xl">
+        <Alert tone="info" className="mt-6 max-w-xl">
           <InfoIcon />
           <AlertDescription>
             This server runs a nightly build. Stable releases are older, so
@@ -479,26 +483,28 @@ function UpdatesSection({
               className="inline-flex w-fit items-center gap-1.5 rounded-item text-sm text-foreground-soft underline underline-offset-4 focus-ring hover:text-foreground"
             >
               The release on GitHub
-              <ExternalLinkIcon className="size-3.5" aria-hidden />
+              <ArrowUpRightIcon className="size-3.5" aria-hidden />
             </a>
           )}
         </div>
       )}
 
       <div className="mt-8 flex flex-wrap items-center gap-3">
+        {/* The primary names the version it installs; with nothing newer it is a quiet secondary. */}
         <Button
+          variant={upToDate ? 'secondary' : 'primary'}
           onClick={handleUpdate}
           disabled={updating || upToDate}
-          aria-busy={updating}
-          className="relative"
+          loading={updating}
+          loadingLabel="Updating"
+          className="max-sm:w-full"
         >
-          <span
-            className={cn('flex items-center gap-2', updating && 'invisible')}
-          >
-            <DownloadIcon />
-            {upToDate ? 'Up to date' : 'Update now'}
-          </span>
-          {updating && <Spinner label="Updating" className="absolute" />}
+          <DownloadIcon />
+          {upToDate
+            ? 'Up to date'
+            : updateCheck?.latest_version
+              ? `Update to ${updateCheck.latest_version}`
+              : 'Update now'}
         </Button>
         {!updating && (
           <Button
@@ -523,10 +529,10 @@ function UpdatesSection({
       )}
       {updateMsg && (updatePhase === 'success' || updatePhase === 'failed') && (
         <Alert
-          variant={updatePhase === 'success' ? 'success' : 'warning'}
+          tone={updatePhase === 'success' ? 'success' : 'warning'}
           className="mt-6 max-w-xl"
         >
-          {updatePhase === 'success' ? <CircleCheckIcon /> : <CircleAlertIcon />}
+          {updatePhase === 'success' ? <CheckCircleIcon /> : <AlertIcon />}
           <AlertTitle>
             {updatePhase === 'success'
               ? 'Up to date'
@@ -617,8 +623,8 @@ function BackupsSection({
   const keep = String(settings.backup_keep ?? 10)
 
   return (
-    <Section label="Backups" last className={SECTION}>
-      <Setting
+    <Section label="Backups" className={SECTION}>
+      <SettingRow
         title="Back up automatically"
         description="A copy of the database — accounts, progress, collections — in the data folder's backups."
         first
@@ -635,8 +641,8 @@ function BackupsSection({
             onChange({ auto_backup_interval_hours: Number(value) })
           }
         />
-      </Setting>
-      <Setting
+      </SettingRow>
+      <SettingRow
         title="How many to keep"
         description="The oldest backups are removed past this number."
       >
@@ -646,8 +652,8 @@ function BackupsSection({
           value={keep}
           onChange={(value) => onChange({ backup_keep: Number(value) })}
         />
-      </Setting>
-      <Setting
+      </SettingRow>
+      <SettingRow
         title="Back up now"
         description="Before an update or a big change, for instance."
       >
@@ -662,7 +668,7 @@ function BackupsSection({
           </span>
           {backingUp && <Spinner label="Backing up" className="absolute" />}
         </Button>
-      </Setting>
+      </SettingRow>
 
       {backups && backups.length > 0 && (
         <ItemGroup
@@ -710,7 +716,7 @@ function BackupsSection({
                     aria-label={`Delete ${b.filename}`}
                     onClick={() => handleDelete(b)}
                   >
-                    <Trash2Icon />
+                    <TrashIcon />
                   </Button>
                 </ItemActions>
               </Item>
@@ -719,33 +725,5 @@ function BackupsSection({
         </ItemGroup>
       )}
     </Section>
-  )
-}
-
-/** One setting: what it is and does on the left, its control on the right (stacked when narrow). */
-function Setting({
-  title,
-  description,
-  first,
-  children,
-}: {
-  title: string
-  description: string
-  first?: boolean
-  children: ReactNode
-}) {
-  return (
-    <div
-      className={cn(
-        'grid items-center gap-x-8 gap-y-3 sm:grid-cols-[minmax(0,1fr)_auto]',
-        !first && 'mt-8',
-      )}
-    >
-      <div className="min-w-0">
-        <p className="m-0 text-[15px] text-foreground">{title}</p>
-        <p className="mt-1 mb-0 text-sm text-muted-foreground">{description}</p>
-      </div>
-      {children}
-    </div>
   )
 }

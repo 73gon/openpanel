@@ -7,9 +7,8 @@ import {
   ItemContent,
   ItemDescription,
   ItemTitle,
-  Progress,
 } from '@zonsh/ui'
-import { CheckIcon } from 'lucide-react'
+import { CheckIcon } from 'licht-icons/react'
 import {
   getPageUrl,
   getThumbnailUrl,
@@ -18,8 +17,8 @@ import {
   type SeriesChapter,
 } from '@/lib/api'
 import { cn, countLabel, pad2, stripTitleZeros } from '@/lib/utils'
-import { Cover, CoverProgress } from '@/components/cover'
-import { POSTER_GRID } from '@/components/series-poster'
+import { Cover, CoverProgress, ReadingBar } from '@/components/cover'
+import { POSTER_GRID, PosterCaption } from '@/components/series-poster'
 
 /** Where a reader stands in one book. */
 function readingState(book: Book, prog: ReadingProgress | undefined) {
@@ -52,9 +51,18 @@ interface BookListProps {
   renderDownload?: (book: Book) => ReactNode
 }
 
+/**
+ * Whether every title already carries its number ("Volume 3", "Chapter 138"): then an index
+ * column beside it would only say the number twice.
+ */
+function numberedTitles(titles: string[]): boolean {
+  return titles.every((t) => /\d/.test(t))
+}
+
 /** The volumes or chapter files of a series, as hairline rows or a grid of covers. */
 export function BookList(props: BookListProps) {
   const { books, view } = props
+  const indexed = !numberedTitles(books.map((b) => b.title))
   if (view === 'grid') {
     return (
       <ul className={POSTER_GRID}>
@@ -76,7 +84,7 @@ export function BookList(props: BookListProps) {
             i > 0 && 'border-t border-border/60',
           )}
         >
-          <BookRow book={book} {...props} />
+          <BookRow book={book} indexed={indexed} {...props} />
         </li>
       ))}
     </ol>
@@ -85,49 +93,50 @@ export function BookList(props: BookListProps) {
 
 function BookRow({
   book,
+  indexed,
   progress,
   selecting,
   selected,
   onSelectChange,
   renderDownload,
-}: BookListProps & { book: Book }) {
+}: BookListProps & { book: Book; indexed: boolean }) {
   const state = readingState(book, progress[book.id])
   const title = stripTitleZeros(book.title)
 
   const body = (
     <>
-      <span className="hidden w-8 shrink-0 text-center font-mono text-[13px] text-muted-foreground tabular-nums sm:block">
-        {pad2(book.sort_order)}
-      </span>
+      {indexed && (
+        <span className="hidden w-8 shrink-0 text-center font-mono text-[13px] text-muted-foreground tabular-nums sm:block">
+          {pad2(book.sort_order)}
+        </span>
+      )}
       <Cover
         src={getThumbnailUrl(book.id, book.version)}
         className="w-11 shrink-0"
       />
       <ItemContent className="min-w-0">
-        <ItemTitle
-          className={cn(
-            'truncate text-[15px] font-normal',
-            state.completed && 'text-foreground-soft',
-          )}
-        >
+        {/* Read books keep a full-strength title (people reread): the check says it. */}
+        <ItemTitle className="truncate text-[15px] font-normal">
           {title}
         </ItemTitle>
-        <ItemDescription className="font-mono text-[12px] tabular-nums">
-          {state.started
-            ? `Page ${state.page} of ${book.page_count}`
-            : countLabel(book.page_count, 'page')}
-        </ItemDescription>
         {state.started && (
-          <Progress
+          <ReadingBar
             value={state.pct}
-            aria-label={`${state.pct}% of ${title} read`}
-            className="mt-1.5 max-w-48"
+            label={`Page ${state.page} of ${book.page_count}`}
+            className="mt-1 max-w-xs"
           />
         )}
       </ItemContent>
-      {state.completed && (
+      {/* What there is to know at a glance, on the row's right edge. */}
+      {!state.started && (
         <ItemActions>
-          <ReadMark />
+          {state.completed ? (
+            <ReadMark />
+          ) : (
+            <span className="font-mono text-[12px] text-muted-foreground tabular-nums">
+              {countLabel(book.page_count, 'page')}
+            </span>
+          )}
         </ItemActions>
       )}
     </>
@@ -137,7 +146,7 @@ function BookRow({
     return (
       <Item
         render={<label />}
-        className="min-w-0 flex-1 cursor-pointer gap-4 px-2 sm:gap-5"
+        className="min-w-0 flex-1 cursor-pointer gap-4 px-0 sm:gap-5"
       >
         <Checkbox
           checked={selected.has(book.id)}
@@ -153,7 +162,7 @@ function BookRow({
     <>
       <Item
         render={<Link to="/read/$bookId" params={{ bookId: book.id }} />}
-        className="min-w-0 flex-1 gap-4 px-2 sm:gap-5"
+        className="min-w-0 flex-1 gap-4 px-0 sm:gap-5"
       >
         {body}
       </Item>
@@ -187,25 +196,23 @@ function BookCard({
     </Cover>
   )
   const caption = (
-    <>
-      <p
-        className={cn(
-          'mt-3 truncate text-[15px] leading-snug',
-          state.completed ? 'text-foreground-soft' : 'text-foreground',
-        )}
-      >
-        {title}
-      </p>
-      <p className="mt-0.5 flex items-center gap-2 font-mono text-[12px] text-muted-foreground tabular-nums">
-        {countLabel(book.page_count, 'page')}
-        {state.completed && (
-          <>
+    <PosterCaption
+      title={title}
+      meta={
+        state.completed ? (
+          <span className="flex items-center gap-1.5">
+            {countLabel(book.page_count, 'page')}
             <span aria-hidden>·</span>
-            <ReadMark />
-          </>
-        )}
-      </p>
-    </>
+            <CheckIcon className="size-3.5" aria-hidden />
+            Read
+          </span>
+        ) : state.started ? (
+          `Page ${state.page} of ${book.page_count}`
+        ) : (
+          countLabel(book.page_count, 'page')
+        )
+      }
+    />
   )
 
   if (selecting) {
@@ -251,6 +258,7 @@ export function ChapterList({
   chapters: SeriesChapter[]
   view: 'list' | 'grid'
 }) {
+  const indexed = !numberedTitles(chapters.map((ch) => ch.title))
   if (view === 'grid') {
     return (
       <ul className={POSTER_GRID}>
@@ -266,12 +274,10 @@ export function ChapterList({
                 src={getPageUrl(ch.book_id, ch.start_page + 1, undefined, 800)}
                 imgClassName="group-hover/poster:scale-[1.03]"
               />
-              <p className="mt-3 truncate text-[15px] leading-snug text-foreground">
-                {stripTitleZeros(ch.title)}
-              </p>
-              <p className="mt-0.5 font-mono text-[12px] text-muted-foreground tabular-nums">
-                {countLabel(ch.end_page - ch.start_page + 1, 'page')}
-              </p>
+              <PosterCaption
+                title={stripTitleZeros(ch.title)}
+                meta={countLabel(ch.end_page - ch.start_page + 1, 'page')}
+              />
             </Link>
           </li>
         ))}
@@ -293,11 +299,13 @@ export function ChapterList({
                 search={{ page: ch.start_page + 1 }}
               />
             }
-            className="gap-4 px-2 sm:gap-5"
+            className="gap-4 px-0 sm:gap-5"
           >
-            <span className="w-8 shrink-0 text-center font-mono text-[13px] text-muted-foreground tabular-nums">
-              {pad2(ch.chapter_number)}
-            </span>
+            {indexed && (
+              <span className="w-8 shrink-0 text-center font-mono text-[13px] text-muted-foreground tabular-nums">
+                {pad2(ch.chapter_number)}
+              </span>
+            )}
             <ItemContent className="min-w-0">
               <ItemTitle className="truncate text-[15px] font-normal">
                 {stripTitleZeros(ch.title)}

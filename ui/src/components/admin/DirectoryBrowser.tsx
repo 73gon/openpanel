@@ -10,7 +10,7 @@ import {
   SelectValue,
   Spinner,
 } from '@zonsh/ui'
-import { ArrowUpIcon, FolderIcon } from 'lucide-react'
+import { ArrowUpIcon, FolderIcon } from 'licht-icons/react'
 import { browseDirectories, fetchDrives, type DirectoryEntry } from '@/lib/api'
 
 /**
@@ -61,7 +61,7 @@ export function DirectoryBrowser({
   const drive = drives.find((d) => path.startsWith(d))
 
   return (
-    <Card variant="square" className="gap-0 [--card-padding:0]">
+    <Card variant="region" className="gap-0 [--card-padding:0]">
       <div className="flex items-center gap-2 border-b border-field-edge p-2">
         <Button
           type="button"

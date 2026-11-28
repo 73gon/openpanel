@@ -35,18 +35,19 @@ import {
   ChartPieIcon,
   ChevronsUpDownIcon,
   DownloadIcon,
+  HomeIcon,
   KeyboardIcon,
   LayersIcon,
-  LibraryBigIcon,
+  LibraryIcon,
   LogOutIcon,
   MonitorIcon,
   MoonIcon,
   SearchIcon,
-  ServerCogIcon,
+  ServerIcon,
   SettingsIcon,
   SunIcon,
-  UserRoundIcon,
-} from 'lucide-react'
+  UserIcon,
+} from 'licht-icons/react'
 import { logout } from '@/lib/api'
 import { useHistoryTrail } from '@/lib/history-trail'
 import { useAppStore } from '@/lib/store'
@@ -180,7 +181,7 @@ function AppSidebar() {
             render={<Link to="/" activeOptions={{ exact: true }} />}
             current={at.library}
           >
-            <LibraryBigIcon />
+            <LibraryIcon />
             Library
           </SidebarItem>
           <SidebarItem
@@ -216,7 +217,7 @@ function AppSidebar() {
                 scanRunning ? 'Administration · scanning' : 'Administration'
               }
             >
-              <ServerCogIcon />
+              <ServerIcon />
               Administration
               {scanRunning && (
                 <Spinner
@@ -336,7 +337,7 @@ function TabBar() {
   return (
     <BottomNav aria-label="Primary">
       <BottomNavItem
-        icon={<LibraryBigIcon />}
+        icon={<HomeIcon />}
         label="Library"
         current={at.library && !at.search}
         render={<Link to="/" activeOptions={{ exact: true }} />}
@@ -363,9 +364,12 @@ function TabBar() {
         />
       )}
       <BottomNavItem
-        icon={<UserRoundIcon />}
+        icon={<UserIcon />}
         label="You"
-        current={(at.account || at.stats || at.admin) && !at.search}
+        current={
+          (at.account || at.stats || at.admin || (at.downloads && !isPWA)) &&
+          !at.search
+        }
         render={<Link to="/profiles" />}
       />
     </BottomNav>

@@ -230,10 +230,12 @@ docker run -d \
 
 ### Design system (zon/ui)
 
-The interface is built with **`@zonsh/ui`**: its components, its material (layered primary, raised secondary, recessed fields, hairline structure), the Licht typefaces and lucide icons. Follow its brand guide ([zon.sh/ui/brand.md](https://zon.sh/ui/brand.md)) when changing the UI: monochrome surfaces with colour only for meaning, Licht for headings, Licht Sans for reading, Licht Mono for labels and numbers.
+The interface is built with **`@zonsh/ui`**: its components, the Licht typefaces and **Licht Icons** (`licht-icons`; `ui/vite/licht-icons.ts` draws zon/ui's own icons with them too). Follow its brand guide ([zon.sh/ui/brand.md](https://zon.sh/ui/brand.md)) when changing the UI: monochrome surfaces with colour only for meaning, Licht for headings, Licht Sans for reading, Licht Mono for labels and numbers.
+
+OpenPanel's own look sits on top, in `ui/src/theme/`: warm greys, subtle corners, a flat design named `panel` (made with zon/ui's `createDesign`), and the reader's colour, Brass by default, Plum or Ink in Settings → Appearance. `ui/vite/openpanel-theme.ts` builds it into one stylesheet, and `ui/public/theme.js` applies it before the first paint.
 
 - **The package** comes from npm (`@zonsh/ui`). To move to a newer zon/ui, run `npm install @zonsh/ui@latest` in `ui/` and check its changelog for breaking changes.
-- **The typefaces** are never bundled or hotlinked: the browser asks this server for `/licht/fonts/*.woff2`, and the server fetches them from `www.zon.sh` (in development, Vite's `zonFonts()` proxy does the same). The server therefore needs outbound HTTPS to `www.zon.sh`; without it the UI falls back to system fonts.
+- **The typefaces** come with the UI's build: `@zonsh/ui`'s stylesheet brings Licht, Licht Sans and Licht Mono from the `licht` package, so the server serves them like any other asset and nothing is fetched from another host.
 - **Local development** proxies `/api` to `http://localhost:3001`; set `OPENPANEL_API_TARGET` to use another server.
 
 ---
@@ -319,4 +321,4 @@ OpenPanel is a full PWA — you can install it as an app on any device:
 
 ## License
 
-MIT
+MIT — see [LICENSE](LICENSE).

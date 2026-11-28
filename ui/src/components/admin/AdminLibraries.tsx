@@ -47,16 +47,7 @@ import {
   Tag,
   toast,
 } from '@zonsh/ui'
-import {
-  CircleAlertIcon,
-  CircleCheckIcon,
-  EllipsisIcon,
-  FolderIcon,
-  PencilIcon,
-  PlusIcon,
-  RefreshCwIcon,
-  Trash2Icon,
-} from 'lucide-react'
+import { AlertIcon, CheckCircleIcon, FolderIcon, MoreIcon, PencilIcon, PlusIcon, RefreshCwIcon, TrashIcon } from 'licht-icons/react'
 import {
   createLibrary,
   deleteLibrary,
@@ -165,8 +156,8 @@ export function AdminLibraries({
                   </ItemMedia>
                   <ItemContent className="min-w-0">
                     <ItemTitle>{lib.name}</ItemTitle>
-                    <ItemDescription className="truncate font-mono text-xs">
-                      {lib.path}
+                    <ItemDescription className="font-mono text-xs">
+                      <MiddlePath path={lib.path} />
                     </ItemDescription>
                   </ItemContent>
                   <ItemActions>
@@ -187,7 +178,7 @@ export function AdminLibraries({
                       aria-label={`Delete ${lib.name}`}
                       onClick={() => handleDeleteLibrary(lib)}
                     >
-                      <Trash2Icon />
+                      <TrashIcon />
                     </Button>
                   </ItemActions>
                 </Item>
@@ -296,8 +287,8 @@ function ScanSection() {
       {!running && scan?.phase === 'complete' && <LastScan scan={scan} />}
 
       {scanError && (
-        <Alert variant="destructive" className="max-w-xl">
-          <CircleAlertIcon />
+        <Alert tone="destructive" className="max-w-xl">
+          <AlertIcon />
           <AlertTitle>The scan did not start</AlertTitle>
           <AlertDescription>{scanError}</AlertDescription>
         </Alert>
@@ -323,8 +314,8 @@ function LastScan({ scan }: { scan: ScanStatus }) {
 
   return (
     <div className="flex max-w-2xl flex-col gap-3">
-      <Alert variant={scan.errors ? 'warning' : 'success'}>
-        {scan.errors ? <CircleAlertIcon /> : <CircleCheckIcon />}
+      <Alert tone={scan.errors ? 'warning' : 'success'}>
+        {scan.errors ? <AlertIcon /> : <CheckCircleIcon />}
         <AlertTitle>
           {scan.errors
             ? `${countLabel(scan.errors, 'file')} couldn't be read`
@@ -474,7 +465,7 @@ function MetadataSection() {
                   />
                 }
               >
-                <EllipsisIcon />
+                <MoreIcon />
               </MenuTrigger>
               <MenuContent align="end" className="min-w-64">
                 <MenuItem
@@ -510,7 +501,7 @@ function MetadataSection() {
 
       {isPending ? null : toReview.length === 0 ? (
         <p className="m-0 flex items-center gap-2.5 border-y border-border/60 py-5 text-[15px] text-foreground-soft">
-          <CircleCheckIcon className="size-4 text-success" aria-hidden />
+          <CheckCircleIcon className="size-4 text-success" aria-hidden />
           Every series has a match that fits its folder name.
         </p>
       ) : (
@@ -567,9 +558,9 @@ function MatchRow({
             {series.name}
           </Link>
           {series.anilist_id === null ? (
-            <Tag variant="warning">No match</Tag>
+            <Tag tone="warning">No match</Tag>
           ) : (
-            <Tag variant="info">Doubtful</Tag>
+            <Tag tone="warning">Doubtful</Tag>
           )}
         </ItemTitle>
         <ItemDescription className="truncate">
@@ -713,5 +704,20 @@ function LibraryDialog({
         </Form>
       </DialogContent>
     </Dialog>
+  )
+}
+
+/**
+ * A path cut in the middle when it doesn't fit, so its last folder (the one that tells libraries
+ * apart) always shows: "C:\Users\admin\…\Manga".
+ */
+function MiddlePath({ path }: { path: string }) {
+  const cut = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))
+  if (cut <= 0) return <span className="block truncate">{path}</span>
+  return (
+    <span className="flex min-w-0" title={path}>
+      <span className="truncate">{path.slice(0, cut)}</span>
+      <span className="shrink-0">{path.slice(cut)}</span>
+    </span>
   )
 }

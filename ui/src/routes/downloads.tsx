@@ -29,15 +29,7 @@ import {
   ToggleGroupItem,
   toast,
 } from '@zonsh/ui'
-import {
-  ArrowLeftIcon,
-  ChevronRightIcon,
-  DownloadIcon,
-  PauseIcon,
-  PlayIcon,
-  Trash2Icon,
-  XIcon,
-} from 'lucide-react'
+import { ArrowLeftIcon, ChevronRightIcon, CloseIcon, DownloadIcon, PauseIcon, PlayIcon, TrashIcon } from 'licht-icons/react'
 import {
   type SeriesDownloadGroup,
   getDownloadsBySeries,
@@ -90,7 +82,7 @@ function SwipeableItem({
           style={{ scale: iconScale }}
           className="flex items-center gap-2 font-mono text-xs uppercase"
         >
-          <Trash2Icon className="size-4" />
+          <TrashIcon className="size-4" />
           Delete
         </motion.span>
       </motion.div>
@@ -201,7 +193,7 @@ function QueueRow({
           aria-label={`Cancel ${title}`}
           onClick={onCancel}
         >
-          <XIcon />
+          <CloseIcon />
         </Button>
       )}
     </div>
@@ -297,7 +289,7 @@ function DeleteSeriesButton({
           />
         }
       >
-        <Trash2Icon />
+        <TrashIcon />
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
@@ -455,7 +447,7 @@ function SeriesDetail({
                         aria-label={`Delete the download of ${title}`}
                         onClick={() => onDeleteBook(book.bookId)}
                       >
-                        <Trash2Icon />
+                        <TrashIcon />
                       </Button>
                     </div>
                   </SwipeableItem>

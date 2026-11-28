@@ -1,7 +1,5 @@
 import { Link, useNavigate } from '@tanstack/react-router'
 import {
-  Badge,
-  BadgeAnchor,
   Button,
   Card,
   Drawer,
@@ -11,32 +9,24 @@ import {
   DrawerTitle,
   Eyebrow,
   Heading,
-  Menu,
-  MenuCheckboxItem,
-  MenuContent,
-  MenuGroup,
-  MenuGroupLabel,
-  MenuRadioGroup,
-  MenuRadioItem,
-  MenuSeparator,
-  MenuTrigger,
   Spinner,
-  Toolbar,
-  ToolbarButton,
-  ToolbarSeparator,
+  useTheme,
 } from '@zonsh/ui'
-import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  BookmarkIcon,
-  ListOrderedIcon,
-  Maximize2Icon,
-  Minimize2Icon,
-  SlidersHorizontalIcon,
-  SunMediumIcon,
-} from 'lucide-react'
+import { ArrowLeftIcon, ArrowRightIcon } from 'licht-icons/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { BookmarksPanel, ReaderBottomBar } from '@/components/reader'
+import {
+  BAR_HEIGHT,
+  BOTTOM_BAR_HEIGHT,
+  BookmarksAction,
+  BookmarksPanel,
+  ChromeReveal,
+  ContentsAction,
+  FullscreenAction,
+  ReaderBottomBar,
+  ReaderGround,
+  ReaderHeader,
+  TextSettings,
+} from '@/components/reader'
 import {
   createBookmark,
   deleteBookmark,
@@ -51,7 +41,7 @@ import {
   type Bookmark,
   type PartBook,
 } from '@/lib/api'
-import { displaySeriesName, partName } from '@/lib/anilist'
+import { partName } from '@/lib/anilist'
 import { getDownloadMeta, getDownloadedFile } from '@/lib/downloads'
 import {
   CHARS_PER_PAGE,
@@ -73,6 +63,8 @@ import {
 } from '@/lib/epub-position'
 import { BookView, type TextLayout } from '@/lib/epub-view'
 import { queryClient, queryKeys } from '@/lib/query'
+import { BOOK_FONT_FACES, BOOK_SANS, BOOK_SERIF } from '@/lib/reader-fonts'
+import { GROUNDS, useReaderLook, type GroundId } from '@/lib/reader-look'
 import { useReaderPrefs, type TextPrefs } from '@/lib/reader-store'
 import { useAppStore } from '@/lib/store'
 import { useIsPhone } from '@/lib/use-media-query'
@@ -80,11 +72,11 @@ import { useWakeLock } from '@/lib/use-wake-lock'
 import { useSeriesExit } from '@/lib/history-trail'
 import { cn, stripTitleZeros } from '@/lib/utils'
 
+/** Licht, the book face; Licht Sans the other choice; or the book's own fonts. */
 const FONTS: Record<TextPrefs['font'], string | null> = {
   book: null,
-  serif:
-    "'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif",
-  sans: "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif",
+  serif: BOOK_SERIF,
+  sans: BOOK_SANS,
 }
 const LINE_HEIGHTS: Record<TextPrefs['lineHeight'], number> = {
   tight: 1.4,
@@ -96,15 +88,14 @@ const MARGINS: Record<TextPrefs['margins'], number> = {
   normal: 32,
   wide: 64,
 }
-const SIZES: Array<{ value: number; label: string }> = [
-  { value: 85, label: 'Small' },
-  { value: 100, label: 'Medium' },
-  { value: 115, label: 'Large' },
-  { value: 130, label: 'Larger' },
-  { value: 150, label: 'Largest' },
-]
-/** Warm paper, for a page that's easier on the eyes than white. */
-const PAPER = { background: '#f4ecd8', color: '#3b3226' }
+/**
+ * The text's own room above and below, in px, clear of the bars (which cover only the margins).
+ * The frame itself sits inside the screen's safe areas.
+ */
+const ROOM = {
+  phone: { top: BAR_HEIGHT + 28, bottom: BOTTOM_BAR_HEIGHT.phone + 20 },
+  wide: { top: BAR_HEIGHT + 28, bottom: BOTTOM_BAR_HEIGHT.wide + 24 },
+}
 
 /** A book of another part of the story, as the bars show a book: titled with its part. */
 function partBookAsBook(part: PartBook | null, story: string): Book | null {
@@ -171,10 +162,11 @@ export function EpubReader({
     else document.documentElement.requestFullscreen?.().catch(() => {})
   }, [])
 
-  const rootRef = useRef<HTMLDivElement>(null)
   const frameRef = useRef<HTMLIFrameElement>(null)
   const viewRef = useRef<BookView | null>(null)
   const startRef = useRef<EpubPosition | null>(null)
+  /** Where the book opened, as laid out: no need to save it back. */
+  const openedAt = useRef<string | null>(null)
 
   // ── Loading ──
 
@@ -298,48 +290,38 @@ export function EpubReader({
   // ── Layout ──
 
   const phone = useIsPhone()
-  const [appColors, setAppColors] = useState({
-    background: '#ffffff',
-    color: '#111111',
-    dark: false,
-  })
-  // The app's colours, read off the page, again whenever the theme changes
+  const look = useReaderLook()
+  const { resolvedTheme } = useTheme()
   useEffect(() => {
-    const read = () => {
-      const el = rootRef.current
-      if (!el) return
-      const style = getComputedStyle(el)
-      setAppColors({
-        background: style.backgroundColor,
-        color: style.color,
-        dark: luminance(style.backgroundColor) < 0.4,
-      })
-    }
-    read()
-    const observer = new MutationObserver(read)
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['class', 'data-theme', 'style'],
-    })
-    return () => observer.disconnect()
-  }, [book])
+    void useReaderLook.getState().load()
+  }, [])
+  // The ground picked; until then the app's light or dark (or the sepia of the old "Paper")
+  const groundId: GroundId =
+    look.ground ??
+    (text.theme === 'paper'
+      ? 'sepia'
+      : resolvedTheme === 'dark'
+        ? 'dark'
+        : 'paper')
+  const ground = GROUNDS[groundId]
 
   const layout: TextLayout = useMemo(() => {
-    const colors =
-      text.theme === 'paper' ? { ...PAPER, dark: false } : appColors
+    const room = phone ? ROOM.phone : ROOM.wide
     return {
       mode: text.layout,
       fontSize: Math.round((18 * text.size) / 100),
       lineHeight: LINE_HEIGHTS[text.lineHeight],
       fontFamily: FONTS[text.font],
-      margin: Math.round(MARGINS[text.margins] * (phone ? 0.6 : 1)),
-      top: text.layout === 'paged' ? 56 : 72,
-      bottom: text.layout === 'paged' ? 44 : 96,
-      background: colors.background,
-      color: colors.color,
-      dark: colors.dark,
+      fontFaces: BOOK_FONT_FACES,
+      align: look.align === 'justify' ? 'justify' : 'left',
+      margin: Math.round(MARGINS[text.margins] * (phone ? 0.75 : 1)),
+      top: room.top,
+      bottom: text.layout === 'paged' ? room.bottom : room.bottom + 40,
+      background: ground.background,
+      color: ground.color,
+      dark: ground.scheme === 'dark',
     }
-  }, [text, appColors, phone])
+  }, [text, look.align, ground, phone])
   const layoutRef = useRef(layout)
   layoutRef.current = layout
 
@@ -387,6 +369,7 @@ export function EpubReader({
       if (cancelled) return
       await view.load(html, layoutRef.current, start)
       if (cancelled) return
+      openedAt.current = formatLocator(view.position())
       syncPosition()
       if (initialPage !== undefined) setPinnedPage(initialPage)
       setShown(true)
@@ -419,6 +402,9 @@ export function EpubReader({
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(() => {
     if (!book || !shown || ended) return
+    // Opening isn't reading: a place set on another screen stays as it was saved until the
+    // reader moves (this screen's pages start a little before it)
+    if (!atBookEnd && formatLocator(pos) === openedAt.current) return
     if (saveTimer.current) clearTimeout(saveTimer.current)
     saveTimer.current = setTimeout(() => {
       updateProgress(
@@ -519,11 +505,16 @@ export function EpubReader({
 
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const uiHovered = useRef(false)
+  const overlayOpenRef = useRef(overlayOpen)
+  overlayOpenRef.current = overlayOpen
+  /** The controls, for a moment: they step back unless the pointer or a panel holds them. */
   const reveal = useCallback(() => {
     setShowUI(true)
     if (hideTimer.current) clearTimeout(hideTimer.current)
     if (!uiHovered.current) {
-      hideTimer.current = setTimeout(() => setShowUI(false), 3000)
+      hideTimer.current = setTimeout(() => {
+        if (!overlayOpenRef.current) setShowUI(false)
+      }, 3000)
     }
   }, [])
   useEffect(
@@ -532,6 +523,22 @@ export function EpubReader({
     },
     [],
   )
+  // The book opens with the controls showing, then they step back for the text
+  useEffect(() => {
+    if (shown) reveal()
+  }, [shown, reveal])
+  const holdChrome = {
+    onPointerEnter: (e: React.PointerEvent) => {
+      if (e.pointerType !== 'mouse') return
+      uiHovered.current = true
+      if (hideTimer.current) clearTimeout(hideTimer.current)
+    },
+    onPointerLeave: (e: React.PointerEvent) => {
+      if (e.pointerType !== 'mouse') return
+      uiHovered.current = false
+      reveal()
+    },
+  }
 
   const rtl = epub?.rtl ?? false
 
@@ -729,79 +736,60 @@ export function EpubReader({
     )
   }
 
-  const paper = text.theme === 'paper'
   const progressPct = Math.round(overallFraction(chars, pos) * 100)
+  const place = `${chapterLabel ? `${chapterLabel} · ` : ''}${currentPage} of ${pageCount}`
+  const hasContents = (epub?.toc.length ?? 0) > 0
 
   return (
-    <div
-      ref={rootRef}
-      className="relative flex h-dvh flex-col overflow-hidden bg-background text-foreground"
-      style={
-        paper ? { background: PAPER.background, color: PAPER.color } : undefined
-      }
+    <ReaderGround
+      ground={ground}
+      className="relative h-dvh overflow-hidden"
       onPointerMove={(e) => {
         if (e.pointerType === 'mouse') reveal()
       }}
-      onFocusCapture={() => setShowUI(true)}
+      // Tabbing to a control shows the controls; a click into the text doesn't
+      onFocusCapture={(e) => {
+        if (e.target !== frameRef.current) setShowUI(true)
+      }}
     >
-      {/* Reading progress: a hairline along the top. */}
-      <div
-        className={cn(
-          'absolute inset-x-0 top-0 z-30 flex h-0.5',
-          rtl && 'justify-end',
-        )}
-        aria-hidden
-      >
-        <div
-          className="h-full bg-current opacity-80 transition-[width] duration-300 ease-(--ease)"
-          style={{ width: `${progressPct}%` }}
-        />
-      </div>
-
       {book && (
-        <div
-          className={cn(
-            'absolute inset-x-0 top-0 z-20 transition-[opacity,translate] duration-(--duration-reveal) ease-(--ease)',
-            showUI
-              ? 'translate-y-0 opacity-100'
-              : 'pointer-events-none -translate-y-2 opacity-0',
-          )}
-          onMouseEnter={() => {
-            uiHovered.current = true
-            if (hideTimer.current) clearTimeout(hideTimer.current)
-          }}
-          onMouseLeave={() => {
-            uiHovered.current = false
-            reveal()
-          }}
-        >
-          <EpubTopBar
+        <ChromeReveal shown={showUI} edge="top" {...holdChrome}>
+          <ReaderHeader
             book={book}
-            currentPage={currentPage}
-            bookmarkCount={bookmarks.length}
-            pageBookmarked={pageBookmarked}
-            bookmarksOpen={showBookmarks}
-            hasContents={(epub?.toc.length ?? 0) > 0}
-            tocOpen={showToc}
-            onBookmarks={() => {
-              setShowToc(false)
-              setShowBookmarks((p) => !p)
-            }}
-            onToc={() => {
-              setShowBookmarks(false)
-              setShowToc((p) => !p)
-            }}
-            text={text}
-            onText={prefs.setText}
-            onSettingsOpenChange={setSettingsOpen}
-            keepScreenOn={prefs.keepScreenOn}
-            onKeepScreenOn={prefs.setKeepScreenOn}
-            fullscreen={fullscreen}
-            onFullscreen={
-              document.fullscreenEnabled ? toggleFullscreen : undefined
+            detail={chapterLabel}
+            actions={
+              <>
+                <BookmarksAction
+                  count={bookmarks.length}
+                  pageBookmarked={pageBookmarked}
+                  open={showBookmarks}
+                  onClick={() => {
+                    setShowToc(false)
+                    setShowBookmarks((p) => !p)
+                  }}
+                />
+                {document.fullscreenEnabled && (
+                  <FullscreenAction
+                    fullscreen={fullscreen}
+                    onClick={toggleFullscreen}
+                  />
+                )}
+                <TextSettings
+                  open={settingsOpen}
+                  onOpenChange={setSettingsOpen}
+                  text={text}
+                  onText={prefs.setText}
+                  ground={groundId}
+                  onGround={look.setGround}
+                  align={look.align}
+                  onAlign={look.setAlign}
+                  keepScreenOn={prefs.keepScreenOn}
+                  onKeepScreenOn={prefs.setKeepScreenOn}
+                />
+              </>
             }
           />
-        </div>
+        </ChromeReveal>
       )}
 
       <BookmarksPanel
@@ -839,72 +827,65 @@ export function EpubReader({
         />
       )}
 
-      {/* The text: the whole book in one frame, turned a screen at a time or scrolled. */}
-      <div className="relative min-h-0 flex-1">
-        <iframe
-          ref={frameRef}
-          title={book ? stripTitleZeros(book.title) : 'Book'}
-          sandbox="allow-same-origin"
-          className={cn(
-            'absolute inset-0 block size-full border-0 transition-opacity duration-300 ease-(--ease)',
-            shown ? 'opacity-100' : 'opacity-0',
-          )}
-        />
-        {/* Scrolled to the very end: on to the next book */}
-        {text.layout === 'scroll' && shown && atBookEnd && !ended && (
-          <ChapterLink
-            label={
-              nextBook ? `Next: ${stripTitleZeros(nextBook.title)}` : 'Finish'
-            }
-            onClick={finish}
-            className="pointer-events-none absolute inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] [&>*]:pointer-events-auto"
+      {/* The text: the whole book in one frame, turned a screen at a time or scrolled, inside
+          the screen's safe areas (a notch, the home indicator). */}
+      <div className="absolute inset-0 pt-[env(safe-area-inset-top,0px)] pr-[env(safe-area-inset-right,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)]">
+        <div className="relative size-full">
+          <iframe
+            ref={frameRef}
+            title={book ? stripTitleZeros(book.title) : 'Book'}
+            sandbox="allow-same-origin"
+            className={cn(
+              'absolute inset-0 block size-full border-0 transition-opacity duration-300 ease-(--ease)',
+              shown ? 'opacity-100' : 'opacity-0',
+            )}
           />
-        )}
-        {!shown && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
-            <Spinner />
-            Opening the book…
-          </div>
-        )}
+          {/* Scrolled to the very end: on to the next book */}
+          {text.layout === 'scroll' && shown && atBookEnd && !ended && (
+            <ChapterLink
+              label={
+                nextBook ? `Next: ${stripTitleZeros(nextBook.title)}` : 'Finish'
+              }
+              onClick={finish}
+              className="pointer-events-none absolute inset-x-0 bottom-28 [&>*]:pointer-events-auto"
+            />
+          )}
+          {!shown && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
+              <Spinner />
+              Opening the book…
+            </div>
+          )}
+          {/* Where you are, quietly in the bottom margin, while the controls are away */}
+          {book && shown && (
+            <div
+              className={cn(
+                'pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center px-6 pt-6 font-mono text-[11px] tabular-nums transition-opacity duration-(--duration-reveal)',
+                showUI && 'opacity-0',
+              )}
+              style={{
+                paddingBottom: phone ? 36 : 30,
+                // Text scrolling under it fades out first, so the line stays readable
+                background:
+                  text.layout === 'scroll'
+                    ? `linear-gradient(to top, ${layout.background} 55%, transparent)`
+                    : undefined,
+              }}
+              aria-hidden
+            >
+              <span className="truncate text-muted-foreground">
+                {place}
+                {progressPct > 0 && progressPct < 100 && (
+                  <span className="max-sm:hidden"> · {progressPct}%</span>
+                )}
+              </span>
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Where you are, quietly, while the controls are away */}
-      {book && shown && (
-        <div
-          className={cn(
-            'pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center px-6 pt-6 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] font-mono text-[11px] tabular-nums transition-opacity',
-            showUI && 'opacity-0',
-          )}
-          // Text scrolling under it fades out first, so the line stays readable
-          style={{
-            background: `linear-gradient(to top, ${layout.background} 55%, transparent)`,
-          }}
-          aria-hidden
-        >
-          <span className="truncate opacity-60">
-            {chapterLabel ? `${chapterLabel} · ` : ''}
-            {currentPage} / {pageCount}
-          </span>
-        </div>
-      )}
-
       {book && (
-        <div
-          className={cn(
-            'absolute inset-x-0 bottom-0 z-20 transition-[opacity,translate] duration-(--duration-reveal) ease-(--ease)',
-            showUI
-              ? 'translate-y-0 opacity-100'
-              : 'pointer-events-none translate-y-2 opacity-0',
-          )}
-          onMouseEnter={() => {
-            uiHovered.current = true
-            if (hideTimer.current) clearTimeout(hideTimer.current)
-          }}
-          onMouseLeave={() => {
-            uiHovered.current = false
-            reveal()
-          }}
-        >
+        <ChromeReveal shown={showUI} edge="bottom" {...holdChrome}>
           <ReaderBottomBar
             book={book}
             currentPage={currentPage}
@@ -914,8 +895,21 @@ export function EpubReader({
             goToPage={goToPage}
             goForward={goForward}
             goBackward={goBackward}
+            place={place}
+            leading={
+              hasContents && (
+                <ContentsAction
+                  open={showToc}
+                  onClick={() => {
+                    setShowBookmarks(false)
+                    setShowToc((p) => !p)
+                  }}
+                  className="shrink-0"
+                />
+              )
+            }
           />
-        </div>
+        </ChromeReveal>
       )}
 
       {/* The end of the book: the next one, or back to the series. */}
@@ -980,7 +974,7 @@ export function EpubReader({
           </Card>
         </div>
       )}
-    </div>
+    </ReaderGround>
   )
 }
 
@@ -999,238 +993,6 @@ function ChapterLink({
         {label}
       </Button>
     </div>
-  )
-}
-
-/** Two floating toolbars, as the comic reader has: the book on the left, how it reads on the right. */
-function EpubTopBar({
-  book,
-  currentPage,
-  bookmarkCount,
-  pageBookmarked,
-  bookmarksOpen,
-  hasContents,
-  tocOpen,
-  onBookmarks,
-  onToc,
-  text,
-  onText,
-  onSettingsOpenChange,
-  keepScreenOn,
-  onKeepScreenOn,
-  fullscreen,
-  onFullscreen,
-}: {
-  book: BookDetail
-  currentPage: number
-  bookmarkCount: number
-  pageBookmarked: boolean
-  bookmarksOpen: boolean
-  hasContents: boolean
-  tocOpen: boolean
-  onBookmarks: () => void
-  onToc: () => void
-  text: TextPrefs
-  onText: (text: Partial<TextPrefs>) => void
-  onSettingsOpenChange: (open: boolean) => void
-  keepScreenOn: boolean
-  onKeepScreenOn: (on: boolean) => void
-  fullscreen: boolean
-  onFullscreen?: () => void
-}) {
-  const exit = useSeriesExit(book.series_id)
-  const canKeepScreenOn =
-    typeof navigator !== 'undefined' && 'wakeLock' in navigator
-  return (
-    <div className="pointer-events-none flex items-start justify-between gap-3 px-3 pt-[calc(0.75rem+env(safe-area-inset-top,0px))] sm:px-4">
-      <Toolbar
-        aria-label="Book"
-        className="pointer-events-auto max-w-[min(32rem,58vw)] min-w-0 shadow-overlay!"
-      >
-        <ToolbarButton
-          nativeButton={false}
-          render={
-            <Link
-              to="/series/$seriesId"
-              params={{ seriesId: book.series_id }}
-              replace
-              onClick={exit.onClick}
-            />
-          }
-          aria-label="Back to the series"
-        >
-          <ArrowLeftIcon />
-        </ToolbarButton>
-        <div className="min-w-0 pr-2 pl-1">
-          <p className="m-0 truncate text-[13px] leading-tight text-foreground">
-            {stripTitleZeros(book.title)}
-          </p>
-          <p className="m-0 truncate font-mono text-[11px] leading-tight text-muted-foreground">
-            {displaySeriesName(book.series_name)}
-          </p>
-        </div>
-      </Toolbar>
-
-      <Toolbar
-        aria-label="Reader"
-        className="pointer-events-auto shrink-0 shadow-overlay!"
-      >
-        <span
-          className="px-2 font-mono text-xs whitespace-nowrap text-foreground-soft tabular-nums"
-          aria-label={`Page ${currentPage} of ${book.page_count}`}
-        >
-          {currentPage}
-          <span className="text-muted-foreground"> / {book.page_count}</span>
-        </span>
-        <ToolbarSeparator />
-        <BadgeAnchor>
-          <ToolbarButton
-            aria-label={
-              bookmarkCount
-                ? `Bookmarks, ${bookmarkCount}${pageBookmarked ? ', this page is bookmarked' : ''}`
-                : 'Bookmarks'
-            }
-            aria-pressed={bookmarksOpen}
-            onClick={onBookmarks}
-          >
-            <BookmarkIcon
-              className={pageBookmarked ? 'fill-current' : undefined}
-            />
-          </ToolbarButton>
-          <Badge
-            size="sm"
-            count={bookmarkCount}
-            variant="secondary"
-            aria-hidden
-          />
-        </BadgeAnchor>
-        {hasContents && (
-          <ToolbarButton
-            aria-label="Contents"
-            aria-pressed={tocOpen}
-            onClick={onToc}
-          >
-            <ListOrderedIcon />
-          </ToolbarButton>
-        )}
-        {onFullscreen && (
-          <ToolbarButton
-            aria-label={fullscreen ? 'Leave full screen' : 'Full screen'}
-            aria-pressed={fullscreen}
-            onClick={onFullscreen}
-            className="max-sm:hidden"
-          >
-            {fullscreen ? <Minimize2Icon /> : <Maximize2Icon />}
-          </ToolbarButton>
-        )}
-        <Menu onOpenChange={onSettingsOpenChange}>
-          <ToolbarButton render={<MenuTrigger />} aria-label="Text settings">
-            <SlidersHorizontalIcon />
-          </ToolbarButton>
-          <MenuContent
-            align="end"
-            className="max-h-[min(36rem,80dvh)] min-w-60 overflow-y-auto"
-          >
-            <TextChoice
-              label="Layout"
-              value={text.layout}
-              options={[
-                ['paged', 'Pages'],
-                ['scroll', 'Scroll'],
-              ]}
-              onChange={(layout) => onText({ layout })}
-            />
-            <MenuSeparator />
-            <TextChoice
-              label="Text size"
-              value={String(text.size)}
-              options={SIZES.map((s) => [String(s.value), s.label])}
-              onChange={(size) => onText({ size: Number(size) })}
-            />
-            <MenuSeparator />
-            <TextChoice
-              label="Font"
-              value={text.font}
-              options={[
-                ['serif', 'Serif'],
-                ['sans', 'Sans serif'],
-                ['book', 'The book’s own'],
-              ]}
-              onChange={(font) => onText({ font })}
-            />
-            <MenuSeparator />
-            <TextChoice
-              label="Line spacing"
-              value={text.lineHeight}
-              options={[
-                ['tight', 'Tight'],
-                ['normal', 'Normal'],
-                ['loose', 'Loose'],
-              ]}
-              onChange={(lineHeight) => onText({ lineHeight })}
-            />
-            <MenuSeparator />
-            <TextChoice
-              label="Margins"
-              value={text.margins}
-              options={[
-                ['narrow', 'Narrow'],
-                ['normal', 'Normal'],
-                ['wide', 'Wide'],
-              ]}
-              onChange={(margins) => onText({ margins })}
-            />
-            <MenuSeparator />
-            <TextChoice
-              label="Colours"
-              value={text.theme}
-              options={[
-                ['app', 'As the app'],
-                ['paper', 'Paper'],
-              ]}
-              onChange={(theme) => onText({ theme })}
-            />
-            {canKeepScreenOn && (
-              <>
-                <MenuSeparator />
-                <MenuCheckboxItem
-                  checked={keepScreenOn}
-                  onCheckedChange={onKeepScreenOn}
-                >
-                  <SunMediumIcon />
-                  Keep the screen on
-                </MenuCheckboxItem>
-              </>
-            )}
-          </MenuContent>
-        </Menu>
-      </Toolbar>
-    </div>
-  )
-}
-
-function TextChoice<T extends string>({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string
-  value: T
-  options: Array<[T, string]>
-  onChange: (value: T) => void
-}) {
-  return (
-    <MenuGroup>
-      <MenuGroupLabel>{label}</MenuGroupLabel>
-      <MenuRadioGroup value={value} onValueChange={(v) => onChange(v as T)}>
-        {options.map(([v, text]) => (
-          <MenuRadioItem key={v} value={v}>
-            {text}
-          </MenuRadioItem>
-        ))}
-      </MenuRadioGroup>
-    </MenuGroup>
   )
 }
 
@@ -1288,15 +1050,4 @@ function EpubTocPanel({
       </DrawerContent>
     </Drawer>
   )
-}
-
-/** How light a CSS colour is, from 0 to 1: from its lightness in oklch, oklab or lab, else its rgb. */
-function luminance(color: string): number {
-  const numbers = (color.match(/-?[\d.]+%?/g) ?? []).map((n) =>
-    n.endsWith('%') ? Number(n.slice(0, -1)) / 100 : Number(n),
-  )
-  if (/^ok(lch|lab)\(/.test(color)) return numbers[0] ?? 1
-  if (/^(lch|lab)\(/.test(color)) return (numbers[0] ?? 100) / 100
-  const [r = 255, g = 255, b = 255] = numbers
-  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255
 }

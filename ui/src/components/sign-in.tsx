@@ -17,7 +17,6 @@ import {
   InputGroupAddon,
   InputGroupInput,
   InputGroupPasswordToggle,
-  Spinner,
 } from '@zonsh/ui'
 import { ApiError, login, register } from '@/lib/api'
 import { useAppStore } from '@/lib/store'
@@ -26,8 +25,8 @@ import { OpenPanelLogo } from '@/components/openpanel-mark'
 type Errors = Record<string, string>
 
 /**
- * Signing in — or, on a new server, creating the first account. A card under the logo, on a
- * blueprint grid that fades out.
+ * Signing in — or, on a new server, creating the first account: a card under the logo, on the
+ * page's plain ground.
  */
 export function SignIn({ setup }: { setup: boolean }) {
   const navigate = useNavigate()
@@ -75,11 +74,7 @@ export function SignIn({ setup }: { setup: boolean }) {
   }
 
   return (
-    <div className="relative isolate flex min-h-dvh flex-col items-center justify-center gap-8 px-6 py-16">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 -z-1 blueprint [mask-image:radial-gradient(ellipse_55%_50%_at_50%_50%,#000_20%,transparent_75%)]"
-      />
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-8 px-6 py-16">
       <OpenPanelLogo size={22} />
       <Card className="w-full max-w-sm">
         <CardHeader>
@@ -138,16 +133,14 @@ export function SignIn({ setup }: { setup: boolean }) {
           </Field>
 
           <FormActions>
-            <Button type="submit" aria-busy={pending} className="relative">
-              <span className={pending ? 'invisible' : undefined}>
-                {setup ? 'Create account' : 'Sign in'}
-              </span>
-              {pending && (
-                <Spinner
-                  label={setup ? 'Creating the account' : 'Signing in'}
-                  className="absolute"
-                />
-              )}
+            {/* Full width on a phone, where the thumb is; at the end of the row elsewhere. */}
+            <Button
+              type="submit"
+              loading={pending}
+              loadingLabel={setup ? 'Creating the account' : 'Signing in'}
+              className="max-sm:w-full"
+            >
+              {setup ? 'Create account' : 'Sign in'}
             </Button>
           </FormActions>
         </Form>

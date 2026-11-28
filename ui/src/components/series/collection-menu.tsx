@@ -12,16 +12,18 @@ import {
   MenuTrigger,
   toast,
 } from '@zonsh/ui'
-import { FolderPlusIcon, LayersIcon, PlusIcon } from 'lucide-react'
+import { FolderPlusIcon, LayersIcon, PlusIcon } from 'licht-icons/react'
 import { addToCollection, fetchCollections } from '@/lib/api'
 
 /** "Add to collection": the reader's collections in a menu, and a way to make a new one. */
 export function CollectionMenu({
   seriesId,
   seriesName,
+  className,
 }: {
   seriesId: string
   seriesName: string
+  className?: string
 }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -46,7 +48,9 @@ export function CollectionMenu({
 
   return (
     <Menu open={open} onOpenChange={setOpen}>
-      <MenuTrigger render={<Button variant="secondary" size="lg" />}>
+      <MenuTrigger
+        render={<Button variant="secondary" size="lg" className={className} />}
+      >
         <PlusIcon />
         Add to collection
       </MenuTrigger>

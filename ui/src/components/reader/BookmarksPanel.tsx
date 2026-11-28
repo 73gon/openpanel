@@ -10,7 +10,7 @@ import {
   EmptyTitle,
   Spinner,
 } from '@zonsh/ui'
-import { BookmarkMinusIcon, BookmarkPlusIcon, XIcon } from 'lucide-react'
+import { BookmarkMinusIcon, BookmarkPlusIcon, CloseIcon } from 'licht-icons/react'
 import type { Bookmark } from '@/lib/api'
 import { useIsPhone } from '@/lib/use-media-query'
 import { cn } from '@/lib/utils'
@@ -114,7 +114,7 @@ export function BookmarksPanel({
                   aria-label={`Remove the bookmark on page ${bm.page}`}
                   onClick={() => onDeleteBookmark(bm.id)}
                 >
-                  <XIcon />
+                  <CloseIcon />
                 </Button>
               </li>
             ))}

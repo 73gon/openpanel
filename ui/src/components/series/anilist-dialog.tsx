@@ -17,7 +17,7 @@ import {
   Spinner,
   toast,
 } from '@zonsh/ui'
-import { ExternalLinkIcon } from 'lucide-react'
+import { ArrowUpRightIcon } from 'licht-icons/react'
 import {
   clearSeriesAnilistId,
   setSeriesAnilistId,
@@ -119,7 +119,7 @@ export function AnilistDialog({
                       className="inline-flex items-center gap-1 rounded-item text-foreground-soft underline underline-offset-4 focus-ring hover:text-foreground"
                     >
                       Search AniList
-                      <ExternalLinkIcon className="size-3" aria-hidden />
+                      <ArrowUpRightIcon className="size-3" aria-hidden />
                     </a>
                   </>
                 )}

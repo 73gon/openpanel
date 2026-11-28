@@ -1,11 +1,4 @@
-import {
-  ArrowDownIcon,
-  ArrowDownToLineIcon,
-  ClockIcon,
-  DownloadIcon,
-  PauseIcon,
-  RotateCcwIcon,
-} from 'lucide-react'
+import { ArrowDownIcon, ArrowDownToLineIcon, ClockIcon, DownloadIcon, PauseIcon, RefreshCcwIcon } from 'licht-icons/react'
 import type { DownloadItemStatus } from '@/lib/download-store'
 import { cn } from '@/lib/utils'
 
@@ -48,7 +41,7 @@ export function DownloadIndicator({
     downloading: ArrowDownIcon,
     paused: PauseIcon,
     complete: ArrowDownToLineIcon,
-    error: RotateCcwIcon,
+    error: RefreshCcwIcon,
   }[status ?? 'none']
 
   return (

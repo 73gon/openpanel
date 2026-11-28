@@ -6,7 +6,7 @@ import {
   AlertTitle,
   Button,
 } from '@zonsh/ui'
-import { CircleAlertIcon } from 'lucide-react'
+import { AlertIcon } from 'licht-icons/react'
 import { Page } from '@/components/page'
 
 export function RouteErrorComponent({ error, reset }: ErrorComponentProps) {
@@ -35,8 +35,8 @@ export function ErrorNotice({
   className?: string
 }) {
   return (
-    <Alert variant="destructive" className={className}>
-      <CircleAlertIcon />
+    <Alert tone="destructive" className={className}>
+      <AlertIcon />
       <AlertTitle>{title}</AlertTitle>
       <AlertDescription>
         {error instanceof Error

@@ -34,16 +34,7 @@ import {
   Tag,
   toast,
 } from '@zonsh/ui'
-import {
-  EllipsisIcon,
-  KeyRoundIcon,
-  LaptopIcon,
-  LogOutIcon,
-  ShieldIcon,
-  ShieldOffIcon,
-  Trash2Icon,
-  UserPlusIcon,
-} from 'lucide-react'
+import { KeyIcon, LaptopIcon, LogOutIcon, MoreIcon, ShieldAlertIcon, ShieldIcon, TrashIcon, UserPlusIcon } from 'licht-icons/react'
 import {
   createProfile,
   deleteProfile,
@@ -245,7 +236,7 @@ export function AdminProfiles({ setConfirmAction }: AdminProfilesProps) {
                           />
                         }
                       >
-                        <EllipsisIcon />
+                        <MoreIcon />
                       </MenuTrigger>
                       <MenuContent align="end" className="min-w-60">
                         <MenuItem onClick={() => setDevicesOf(profile)}>
@@ -261,7 +252,7 @@ export function AdminProfiles({ setConfirmAction }: AdminProfilesProps) {
                         </MenuItem>
                         {!self && (
                           <MenuItem onClick={() => setResetting(profile)}>
-                            <KeyRoundIcon />
+                            <KeyIcon />
                             Reset password…
                           </MenuItem>
                         )}
@@ -270,7 +261,7 @@ export function AdminProfiles({ setConfirmAction }: AdminProfilesProps) {
                             <MenuSeparator />
                             <MenuItem onClick={() => handleRole(profile)}>
                               {profile.is_admin ? (
-                                <ShieldOffIcon />
+                                <ShieldAlertIcon />
                               ) : (
                                 <ShieldIcon />
                               )}
@@ -283,7 +274,7 @@ export function AdminProfiles({ setConfirmAction }: AdminProfilesProps) {
                               onClick={() => handleDeleteProfile(profile)}
                               disabled={profile.is_admin}
                             >
-                              <Trash2Icon />
+                              <TrashIcon />
                               Delete user
                             </MenuItem>
                           </>

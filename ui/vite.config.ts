@@ -4,7 +4,8 @@ import viteTsConfigPaths from 'vite-tsconfig-paths'
 import tailwindcss from '@tailwindcss/vite'
 import { TanStackRouterVite } from '@tanstack/router-plugin/vite'
 import { VitePWA } from 'vite-plugin-pwa'
-import { zonFonts } from '@zonsh/ui/vite'
+import { lichtIcons } from './vite/licht-icons'
+import { openpanelTheme } from './vite/openpanel-theme'
 
 // The OpenPanel server the dev server proxies /api to.
 const apiTarget = process.env.OPENPANEL_API_TARGET ?? 'http://localhost:3001'
@@ -17,9 +18,10 @@ const config = defineConfig({
     }),
     tailwindcss(),
     viteReact(),
-    // Licht, Licht Sans and Licht Mono are requested from /licht/fonts on our own origin and
-    // proxied to zon.sh (in production the OpenPanel server does the same).
-    zonFonts(),
+    // zon/ui's components draw Licht Icons, as the app's own code does.
+    lichtIcons(),
+    // OpenPanel's colours and design (src/theme), as virtual:openpanel-theme.css.
+    openpanelTheme(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['logo-dark.png', 'favicon.svg', 'theme.js'],
@@ -36,17 +38,19 @@ const config = defineConfig({
         ],
         start_url: '.',
         display: 'standalone',
-        // The zon dark ground, oklch(0.07 0 0).
-        theme_color: '#010101',
-        background_color: '#010101',
+        // OpenPanel's warm dark ground (src/theme), oklch(0.07 0.022 75).
+        theme_color: '#030100',
+        background_color: '#030100',
       },
       workbox: {
         skipWaiting: true,
         clientsClaim: true,
-        globPatterns: ['**/*.{js,css,html,ico,svg,woff2}'],
+        // The Licht faces are left out: the build lists all 52 cuts, and a page uses four or five,
+        // which the runtime cache below keeps as they are first used.
+        globPatterns: ['**/*.{js,css,html,ico,svg}'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//, /^\/licht\//],
+        navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [
           {
             // Pages at a versioned address never change, so the last few hundred read are kept
@@ -73,13 +77,12 @@ const config = defineConfig({
             },
           },
           {
-            // The faces are unversioned: serve the cached copy (so offline reading keeps its
-            // type) and fetch the current release behind it.
-            urlPattern: ({ url }) => url.pathname.startsWith('/licht/fonts/'),
-            handler: 'StaleWhileRevalidate',
+            // The faces carry a hash in their name, so a cached one never goes stale.
+            urlPattern: ({ url }) => /^\/assets\/.+\.woff2$/.test(url.pathname),
+            handler: 'CacheFirst',
             options: {
               cacheName: 'licht-fonts',
-              expiration: { maxEntries: 30, maxAgeSeconds: 86400 * 30 },
+              expiration: { maxEntries: 30, maxAgeSeconds: 86400 * 365 },
             },
           },
         ],

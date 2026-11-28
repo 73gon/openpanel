@@ -9,7 +9,7 @@ import {
   ItemTitle,
   Tag,
 } from '@zonsh/ui'
-import { LaptopIcon, SmartphoneIcon } from 'lucide-react'
+import { LaptopIcon, SmartphoneIcon } from 'licht-icons/react'
 import type { SessionInfo } from '@/lib/api'
 import { describeDevice, timeAgo } from '@/lib/utils'
 
@@ -44,7 +44,7 @@ export function SessionRow({
             {describeDevice(session.user_agent)}
             {session.current && <Tag variant="outline">This device</Tag>}
           </ItemTitle>
-          <ItemDescription className="font-mono text-xs tabular-nums">
+          <ItemDescription className="line-clamp-none font-mono text-xs tabular-nums">
             {[
               seen ? `Active ${seen}` : null,
               session.ip_address,

@@ -20,7 +20,7 @@ import {
   TabsPanel,
   TabsTab,
 } from '@zonsh/ui'
-import { ShieldIcon } from 'lucide-react'
+import { ShieldIcon } from 'licht-icons/react'
 import { useAppStore } from '@/lib/store'
 import {
   AdminLibraries,
@@ -156,16 +156,18 @@ function AdminDashboard() {
           })
         }
       >
-        {/* On a phone the five tabs scroll sideways rather than squeeze. */}
-        <div className="scrollbar-hide -mx-6 overflow-x-auto px-6 sm:mx-0 sm:overflow-visible sm:px-0">
-          <TabsList>
-            <TabsTab value="overview">Overview</TabsTab>
-            <TabsTab value="libraries">Libraries</TabsTab>
-            <TabsTab value="users">Users</TabsTab>
-            <TabsTab value="system">System</TabsTab>
-            <TabsTab value="logs">Logs</TabsTab>
-          </TabsList>
-        </div>
+        {/* Underlined: five sections fit a phone, and scroll sideways if a language makes them long. */}
+        <TabsList
+          variant="underline"
+          // On a phone: closer together, and the row runs to the screen's edges so a long one scrolls there.
+          className="max-sm:-mx-6! max-sm:gap-4 max-sm:px-6! max-sm:scroll-px-6!"
+        >
+          <TabsTab value="overview">Overview</TabsTab>
+          <TabsTab value="libraries">Libraries</TabsTab>
+          <TabsTab value="users">Users</TabsTab>
+          <TabsTab value="system">System</TabsTab>
+          <TabsTab value="logs">Logs</TabsTab>
+        </TabsList>
 
         {!libraries.data ? (
           <div aria-busy="true" className="flex flex-col gap-3 pt-6">

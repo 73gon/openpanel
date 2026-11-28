@@ -66,7 +66,7 @@ export function SectionTitle({
         className,
       )}
     >
-      <div className="flex min-w-0 items-baseline gap-3">
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2
           id={id}
           className="m-0 font-heading text-[22px] leading-tight font-light tracking-[-0.01em]"

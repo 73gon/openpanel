@@ -18,17 +18,7 @@ import {
   Tag,
   toast,
 } from '@zonsh/ui'
-import {
-  CalendarClockIcon,
-  CircleAlertIcon,
-  CircleCheckIcon,
-  DatabaseBackupIcon,
-  DownloadIcon,
-  FileWarningIcon,
-  LinkIcon,
-  RefreshCwIcon,
-  ShieldAlertIcon,
-} from 'lucide-react'
+import { AlertIcon, CalendarClockIcon, CheckCircleIcon, DatabaseIcon, DownloadIcon, FileWarningIcon, LinkIcon, RefreshCwIcon, ShieldAlertIcon } from 'licht-icons/react'
 import {
   needsReview,
   startScan,
@@ -197,7 +187,7 @@ function Attention({
     concerns.push({
       key: 'errors',
       tone: 'destructive',
-      icon: CircleAlertIcon,
+      icon: AlertIcon,
       title: `${countLabel(problems.errors, 'error')} logged today`,
       description: 'Something went wrong on the server in the last 24 hours.',
       action: linkButton('Open the logs', { tab: 'logs', level: 'error' }),
@@ -231,7 +221,8 @@ function Attention({
     const unmatched = toReview.filter((s) => s.anilist_id === null).length
     concerns.push({
       key: 'metadata',
-      tone: 'info',
+      // Amber, not blue: blue means reading progress everywhere in the app.
+      tone: 'warning',
       icon: LinkIcon,
       title:
         unmatched === toReview.length
@@ -268,7 +259,7 @@ function Attention({
     concerns.push({
       key: 'backup',
       tone: 'warning',
-      icon: DatabaseBackupIcon,
+      icon: DatabaseIcon,
       title: latestBackup
         ? `The last backup is from ${timeAgo(backups.latest_at)}`
         : 'The database has no backup yet',
@@ -313,7 +304,7 @@ function Attention({
       />
       {concerns.length === 0 ? (
         <p className="m-0 flex items-center gap-2.5 border-y border-border/60 py-5 text-[15px] text-foreground-soft">
-          <CircleCheckIcon className="size-4 text-success" aria-hidden />
+          <CheckCircleIcon className="size-4 text-success" aria-hidden />
           Nothing right now. Scans, sign-ins, backups and updates look fine.
         </p>
       ) : (
@@ -602,8 +593,10 @@ function ReaderRow({
               {pct !== null && (
                 <Progress
                   value={pct}
+                  tone="info"
                   aria-label={`${pct}% of ${stripTitleZeros(last.book_title)} read`}
-                  className="max-w-56"
+                  // Reading progress as everywhere else: blue, on a track that shows at night.
+                  className="max-w-56 [&_[data-slot=progress-track]]:border-0 [&_[data-slot=progress-track]]:bg-control-hover [&_[data-slot=progress-track]]:shadow-none"
                 />
               )}
             </div>

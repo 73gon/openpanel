@@ -345,8 +345,6 @@ async fn main() -> anyhow::Result<()> {
     let app = Router::new()
         //  Health
         .route("/api/health", get(health))
-        //  The UI's typefaces, proxied from zon.sh
-        .route("/licht/fonts/{file}", get(api::fonts::licht_font))
         .route("/api/openapi.yaml", get(openapi_spec))
         //  Auth
         .route("/api/auth/register", post(api::auth::register))

@@ -15,6 +15,10 @@ export interface TextLayout {
   lineHeight: number
   /** null keeps the book's own fonts. */
   fontFamily: string | null
+  /** @font-face rules for the reader's typefaces. */
+  fontFaces: string
+  /** How running text is aligned: ragged-right, or justified and hyphenated. */
+  align: 'left' | 'justify'
   /** The least room on either side of the text, in px. */
   margin: number
   /** Room above and below the text, in px, clear of the reader's bars. */
@@ -39,10 +43,23 @@ export interface ViewEvents {
   onMove: () => void
 }
 
-/** The widest a line of text gets, in ems: past this, lines are hard to follow. */
+/** The widest a line of text gets, in ems: about 65 characters of Licht. Past it, lines are hard to follow. */
 const MAX_MEASURE_EM = 34
+/** Two columns a screen: each at most this wide, so a spread reads as two pages, not two walls. */
+const MAX_COLUMN_PX = 520
+/** ...and at least this many ems, or one column reads better than two cramped ones. */
+const MIN_COLUMN_EM = 24
+/** The least room outside the text on a wide screen, in px. */
+const MIN_OUTER_PX = 56
+/** Running text the reader aligns: paragraphs the book itself sets flush or justified. */
+const FLOW = 'data-op-flow'
 /** The id of the reader's own style element in the frame. */
 const STYLE_ID = 'openpanel-reader'
+/**
+ * Its typefaces, in an element of their own that changes only with them: declaring a face again
+ * makes it anew, and a new face loads anew and sets the text again.
+ */
+const FONTS_ID = 'openpanel-reader-fonts'
 
 export class BookView {
   /** The screen shown, from 0, and how many the book takes (paged mode). */
@@ -60,6 +77,17 @@ export class BookView {
   private scrollFrame = 0
   private width = 0
   private height = 0
+  /**
+   * The words at the top of the screen, read once the screen is still. A reflow returns to these
+   * and keeps them, so the text set again and again (a face arriving, then a picture) never drifts
+   * a little further each time, and a reflow after the text has already shifted (a face arriving
+   * late) still finds the place it had before.
+   */
+  private saved: Range | null = null
+  private saveTimer = 0
+  /** A reflow is putting the place back: that's not the reader moving (nor the scroll it makes). */
+  private restoring = false
+  private restoredAt = 0
 
   constructor(
     private readonly frame: HTMLIFrameElement,
@@ -89,7 +117,7 @@ export class BookView {
     const { css } = readerCss(layout, this.width, this.height)
     const styled = html.replace(
       /<\/head>/i,
-      `<style id="${STYLE_ID}">${css}</style></head>`,
+      `<style id="${FONTS_ID}">${layout.fontFaces}</style><style id="${STYLE_ID}">${css}</style></head>`,
     )
     await new Promise<void>((resolve) => {
       this.frame.onload = () => resolve()
@@ -100,12 +128,20 @@ export class BookView {
     this.sections = Array.from(
       doc.querySelectorAll<HTMLElement>('section.op-chapter'),
     )
+    // Hyphenation needs a language; a book that names none is most likely English
+    if (!doc.documentElement.lang) doc.documentElement.lang = 'en'
+    markFlow(doc)
     this.listen(doc)
     this.applyLayout(layout)
     await settle(doc)
     this.measure()
     this.goTo(at)
 
+    // A face that arrives late sets the text again in its own measure
+    doc.fonts?.addEventListener('loadingdone', () => {
+      window.clearTimeout(this.relayoutTimer)
+      this.relayoutTimer = window.setTimeout(() => this.relayout(), 60)
+    })
     // A picture whose size wasn't known moves the text when it loads: set it again, in place
     doc.addEventListener(
       'load',
@@ -242,6 +278,7 @@ export class BookView {
     this.observer?.disconnect()
     this.observer = null
     window.clearTimeout(this.relayoutTimer)
+    window.clearTimeout(this.saveTimer)
     cancelAnimationFrame(this.scrollFrame)
   }
 
@@ -276,6 +313,14 @@ export class BookView {
         else
           el.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', url)
       }
+    }
+    if (!this.restoring && performance.now() - this.restoredAt > 250) {
+      // The reader moved: the words to keep are the ones the screen settles on
+      this.saved = null
+      window.clearTimeout(this.saveTimer)
+      this.saveTimer = window.setTimeout(() => {
+        this.saved = this.anchor()
+      }, 450)
     }
     this.events.onMove()
   }
@@ -315,11 +360,28 @@ export class BookView {
   }
 
   private reflow(layout: TextLayout) {
-    const anchor = this.anchor()
+    // A page still sliding into view: read from where it's going, not where it is on the way
+    const win = this.win
+    if (this.layout?.mode === 'paged' && win) {
+      const x = this.page * (this.frame.clientWidth || 1)
+      if (Math.abs(win.scrollX - x) > 1) {
+        win.scrollTo({ left: x, top: 0, behavior: 'instant' })
+      }
+    }
+    const kept = this.saved?.startContainer.isConnected ? this.saved : null
+    const anchor = kept ?? this.anchor()
     const at = this.position()
     this.applyLayout(layout)
     this.measure()
-    if (!anchor || !this.goToRange(anchor)) this.goTo(at)
+    window.clearTimeout(this.saveTimer)
+    this.restoring = true
+    try {
+      if (!anchor || !this.goToRange(anchor)) this.goTo(at)
+    } finally {
+      this.restoring = false
+      this.restoredAt = performance.now()
+    }
+    this.saved = anchor
   }
 
   /**
@@ -401,6 +463,10 @@ export class BookView {
     }
     // Last in the head, so it wins over the book's own styles of the same weight
     doc.head.append(style)
+    const fonts = doc.getElementById(FONTS_ID)
+    if (fonts && fonts.textContent !== layout.fontFaces) {
+      fonts.textContent = layout.fontFaces
+    }
     const { css, side } = readerCss(
       layout,
       this.frame.clientWidth,
@@ -528,17 +594,26 @@ export function readerCss(
 ): { css: string; side: number } {
   const { fontSize, margin, top, bottom } = layout
   const measure = fontSize * MAX_MEASURE_EM
-  // Paged: two columns a screen when both get a full line, else one, at most a measure wide,
-  // centred in its half (or the whole) of the screen
+  // Paged: two columns a screen when each still gets a good line with room outside it, else one.
+  // A screen turns by its width, so a column and the gap after it are half a screen: the gap
+  // between the two is twice the room outside them.
+  const pair = Math.floor(Math.min(measure, MAX_COLUMN_PX))
+  const outer = Math.max(margin, MIN_OUTER_PX)
   const columns =
-    layout.mode === 'paged' && width - margin * 4 >= measure * 1.6 ? 2 : 1
+    layout.mode === 'paged' &&
+    pair >= fontSize * MIN_COLUMN_EM &&
+    width / 2 - pair >= outer * 2
+      ? 2
+      : 1
   const cell = width / columns
-  const column = Math.floor(Math.min(measure, cell - margin * 2))
+  const column =
+    columns === 2 ? pair : Math.floor(Math.min(measure, cell - margin * 2))
   const side = (cell - column) / 2
   const textHeight = Math.max(100, height - top - bottom)
   const font = layout.fontFamily
     ? `font-family: ${layout.fontFamily} !important;`
     : ''
+  const justify = layout.align === 'justify'
 
   const shared = `
     :root { color-scheme: ${layout.dark ? 'dark' : 'light'}; }
@@ -557,10 +632,13 @@ export function readerCss(
       margin: 0 !important;
       box-sizing: border-box !important;
       overflow-wrap: break-word;
-      hyphens: auto;
-      -webkit-hyphens: auto;
+      font-kerning: normal;
+      font-variant-ligatures: common-ligatures;
+      font-synthesis: none;
       -webkit-font-smoothing: antialiased;
       text-rendering: optimizeLegibility;
+      widows: 2;
+      orphans: 2;
     }
     body * {
       color: inherit !important;
@@ -570,6 +648,16 @@ export function readerCss(
     }
     ${font ? 'body :not(code, pre, kbd, samp) { font-family: inherit !important; }' : ''}
     p, li, blockquote, dd { line-height: inherit !important; }
+    /* Running text: justified and hyphenated, or ragged-right with lines balanced; headings,
+       centred lines and scene breaks keep the book's own alignment */
+    [${FLOW}] {
+      text-align: ${justify ? 'justify' : 'start'} !important;
+      hyphens: ${justify ? 'auto' : 'manual'} !important;
+      -webkit-hyphens: ${justify ? 'auto' : 'manual'} !important;
+      hyphenate-limit-chars: 7 3 3;
+      ${justify ? '' : 'text-wrap: pretty;'}
+    }
+    h1, h2, h3, h4, h5, h6 { text-wrap: balance; hyphens: manual !important; line-height: 1.25 !important; }
     a { text-decoration-color: color-mix(in srgb, currentColor 45%, transparent) !important; }
     img, svg, video {
       max-width: 100% !important;
@@ -617,6 +705,29 @@ export function readerCss(
     .op-chapter + .op-chapter { break-before: column !important; }
   `
   return { css, side }
+}
+
+/**
+ * Marks the running text the reader may align: paragraphs (and list items, quotes) the book sets
+ * flush left or justified. Ones it centres or sets right — a heading, a scene break, a letter's
+ * signature — keep that. Read once, before the reader's alignment applies.
+ */
+function markFlow(doc: Document) {
+  const win = doc.defaultView
+  if (!win) return
+  for (const el of Array.from(
+    doc.querySelectorAll<HTMLElement>('p, li, blockquote, dd'),
+  )) {
+    const align = win.getComputedStyle(el).textAlign
+    if (
+      align === 'justify' ||
+      align === 'left' ||
+      align === 'start' ||
+      align === '-webkit-auto'
+    ) {
+      el.setAttribute(FLOW, '')
+    }
+  }
 }
 
 /** Until the book's fonts are in, or a moment has passed; pictures load as they're reached. */

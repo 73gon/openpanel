@@ -6,13 +6,18 @@ import { ThemeProvider } from '@zonsh/ui'
 import { getRouter } from './router'
 import { queryClient } from './lib/query'
 import './styles.css'
+import 'virtual:openpanel-theme.css'
 
 const router = getRouter()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     {/* Same key and default as public/theme.js, which applies it before the first paint. */}
-    <ThemeProvider storageKey="openpanel-theme" defaultTheme="dark">
+    <ThemeProvider
+      storageKey="openpanel-theme"
+      defaultTheme="dark"
+      themeColor={false}
+    >
       <QueryClientProvider client={queryClient}>
         <RouterProvider router={router} />
       </QueryClientProvider>
